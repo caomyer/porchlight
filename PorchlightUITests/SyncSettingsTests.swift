@@ -39,7 +39,7 @@ final class SyncSettingsTests: XCTestCase {
     /// `-debugSyncPoll` runs the real schedule against a stand-in for iCloud, and Sync
     /// details counts the checks.
     func testChecksTickOnAnUntouchedWall() {
-        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-debugSyncPoll"])
+        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "sync", "-debugSyncPoll"])
         let details = app.buttons["sync-details"]
         XCTAssertTrue(details.waitForExistence(timeout: 20), "Settings has Sync details")
         for _ in 0..<8 where !details.isHittable {
@@ -63,7 +63,7 @@ final class SyncSettingsTests: XCTestCase {
     /// its parent"). The counts are kept in the device's preferences, given here at launch.
     func testHeldRecordsSayHowManyInWords() {
         for kept in [true, false] {
-            let app = launch(["-sampleHousehold", "-startScreen", "settings"] + (kept ? Self.keptRecords : []))
+            let app = launch(["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "sync"] + (kept ? Self.keptRecords : []))
             let details = app.buttons["sync-details"]
             XCTAssertTrue(details.waitForExistence(timeout: 20), "Settings has Sync details")
             for _ in 0..<8 where !details.isHittable {
@@ -102,7 +102,7 @@ final class SyncSettingsTests: XCTestCase {
     ]
 
     func testADifferentAccountAsksWhatToDo() {
-        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-debugSyncStatus", "needsDecision"])
+        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "sync", "-debugSyncStatus", "needsDecision"])
         showSyncSection(app, title: "A different iCloud account signed in")
         XCTAssertTrue(app.buttons["Keep it here without sync"].exists)
         XCTAssertTrue(app.buttons["Remove it from this iPad"].exists)
@@ -117,7 +117,7 @@ final class SyncSettingsTests: XCTestCase {
     }
 
     func testAFullICloudPausesSync() {
-        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-debugSyncStatus", "iCloudFull"])
+        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "sync", "-debugSyncStatus", "iCloudFull"])
         showSyncSection(app, title: "Sync is paused: iCloud is full")
         XCTAssertEqual(app.buttons["Settings"].value as? String, "Sync needs a look", "The gear shows a dot")
         snapshot("71-sync-icloud-full")
@@ -131,7 +131,7 @@ final class SyncSettingsTests: XCTestCase {
     /// missing, and which states put the dot on the gear, are `SyncWordingTests` (unit).
     func testAMissingICloudSaysWhy() {
         let summary = "iCloud is off for Porchlight: this iPad isn't signed in to iCloud, or iCloud is turned off for Porchlight. Turn it on in the Settings app to sync again; everything stays here meanwhile."
-        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-debugSyncStatus", "noAccount"])
+        let app = launch(["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "sync", "-debugSyncStatus", "noAccount"])
         // Too long to look up by its whole text, so by how it starts, then checked whole.
         let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", String(summary.prefix(40)))).firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 20), "Settings says why")

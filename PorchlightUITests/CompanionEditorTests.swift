@@ -16,14 +16,13 @@ final class CompanionEditorTests: XCTestCase, PhoneTestHelpers {
         app.launchArguments = ["-sampleHousehold", "-startScreen", "settings"]
         app.launch()
 
+        // Companions is a topic of Settings, a tap from the list.
+        let topic = app.buttons["settings-topic-companions"]
+        XCTAssertTrue(topic.waitForExistence(timeout: 30))
+        XCTAssertEqual(topic.value as? String, "Yo-Yo · 2 routines", "The list says who is looked after")
+        topic.tap()
         let edit = app.buttons["Edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 30))
-        // Bring the companions section into view if it starts below the fold.
-        let window = app.windows.firstMatch
-        for _ in 0..<4 where !edit.isHittable {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)), withVelocity: .slow, thenHoldForDuration: 0.1)
-        }
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
         edit.tap()
 
         let addRoutine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add routine'")).firstMatch
@@ -75,7 +74,7 @@ final class CompanionEditorTests: XCTestCase, PhoneTestHelpers {
     /// of 164 seconds on a slow hosted Mac, over the limit of 120.
     func testThePhotoPickerOpensFromTheEditor() {
         let app = XCUIApplication.porchlight()
-        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings", "-debugCompanionSheet", "editor"]
+        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "companions", "-debugCompanionSheet", "editor"]
         app.launch()
 
         let photo = app.buttons["Photo"]

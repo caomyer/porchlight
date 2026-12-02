@@ -361,7 +361,6 @@ struct FoodSettingsSection: View {
     var body: some View {
         @Bindable var store = store
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Food diary")
             VStack(alignment: .leading, spacing: 0) {
                 Toggle(isOn: Binding(get: { store.isEnabled }, set: { store.setEnabled($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -401,7 +400,6 @@ struct FoodSettingsSection: View {
                 }
             }
             .card(padding: 16)
-            .frame(maxWidth: 720)
             if let error = store.lastError {
                 Text(error)
                     .font(.body(14, weight: 600))

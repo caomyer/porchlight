@@ -221,7 +221,6 @@ private struct MappingTable: View {
         VStack(spacing: 0) {
             HStack(spacing: Columns.spacing) {
                 Text("Calendar · \(mappings.count) found").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Account").frame(maxWidth: .infinity, alignment: .leading)
                 Text("Belongs to").frame(width: Columns.owner, alignment: .leading)
                 Text("Household sees").frame(width: Columns.visibility, alignment: .leading)
                 Text("On wall").frame(width: Columns.toggle, alignment: .leading)
@@ -279,20 +278,26 @@ private struct MappingRow: View {
 
     var body: some View {
         HStack(spacing: Columns.spacing) {
+            // The account sits under the name, not beside it: in Settings' one column a
+            // column of its own left room for neither ("Birthda…", "Google · ja…").
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(Color(hex: UInt32(truncatingIfNeeded: calendar.colorHex)))
                     .frame(width: 10, height: 10)
-                Text(calendar.title)
-                    .font(.body(14, weight: 700))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(calendar.title)
+                        .font(.body(14, weight: 700))
+                        .lineLimit(1)
+                    if !calendar.account.isEmpty {
+                        Text(calendar.account)
+                            .font(.body(12.5, weight: 600))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(calendar.account)
-                .font(.body(13, weight: 600))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
             ownerMenu
                 .frame(width: Columns.owner)
             visibilityMenu

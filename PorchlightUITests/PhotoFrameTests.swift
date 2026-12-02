@@ -28,9 +28,9 @@ final class PhotoFrameTests: XCTestCase {
 
     /// Opens Settings and scrolls until the photo frame's Show switch is comfortably on screen.
     private func openPhotoFrameSettings(_ extra: [String] = []) -> XCUIApplication {
-        let app = launch(["-startScreen", "settings"] + extra)
-        XCTAssertTrue(app.textFields["Household name"].firstMatch.waitForExistence(timeout: 30))
+        let app = launch(["-startScreen", "settings", "-settingsTopic", "photoFrame"] + extra)
         let show = element(app, "show-photos")
+        XCTAssertTrue(show.waitForExistence(timeout: 30), "The photo frame's topic has its Show switch")
         let window = app.windows.firstMatch
         for _ in 0..<10 where !(show.exists && show.isHittable && show.frame.maxY < window.frame.maxY - 260) {
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))

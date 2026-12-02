@@ -103,11 +103,11 @@ final class TimeFieldTests: XCTestCase {
         // afterwards, pass or fail, so nothing here has to put them back.
         forgetDisplaySettingsAfterwards()
         let app = XCUIApplication.porchlight()
-        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings"]
+        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "photoFrame"]
         app.launch()
 
-        XCTAssertTrue(app.textFields["Household name"].firstMatch.waitForExistence(timeout: 30))
         let start = element(app, "night-start"), end = element(app, "night-end")
+        XCTAssertTrue(start.waitForExistence(timeout: 30), "The photo frame's topic has the night's hours")
         let window = app.windows.firstMatch
         for _ in 0..<8 where !(start.exists && start.isHittable && start.frame.maxY < window.frame.maxY - 200) {
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
@@ -126,7 +126,7 @@ final class TimeFieldTests: XCTestCase {
     /// A routine's window can't end before it starts, and says so.
     func testARoutineWindow() {
         let app = XCUIApplication.porchlight()
-        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings", "-debugCompanionSheet", "routine"]
+        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings", "-settingsTopic", "companions", "-debugCompanionSheet", "routine"]
         app.launch()
 
         let start = element(app, "window-start"), end = element(app, "window-end")

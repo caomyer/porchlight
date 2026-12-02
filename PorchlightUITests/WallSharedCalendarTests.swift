@@ -64,7 +64,7 @@ final class WallSharedCalendarTests: XCTestCase {
     /// Setting one of the wall's calendars to Just me takes it out of what the wall passes
     /// on: Sync details' line for this device counts one calendar fewer.
     func testJustMeLeavesTheHousehold() {
-        let app = launch(["-startScreen", "settings"])
+        let app = launch(["-startScreen", "settings", "-settingsTopic", "calendars"])
         let mia = app.buttons["sharing-Mia"]
         XCTAssertTrue(mia.waitForExistence(timeout: 30), "The calendars, with what the household sees")
         for _ in 0..<8 where !mia.isHittable { app.swipeUp() }
@@ -75,7 +75,8 @@ final class WallSharedCalendarTests: XCTestCase {
         XCTAssertTrue(app.buttons["Mia: the household sees Just me"].waitForExistence(timeout: 5))
         // The sample passes on six (CalendarSamplesTests), so Sync details counts one fewer.
         let line = calendarsLine(app)
-        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "5 calendars"), evaluatedWith: line)], timeout: 20)
+        let fewer = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "5 calendars"), object: line)
+        XCTAssertEqual(XCTWaiter().wait(for: [fewer], timeout: 20), .completed, "Sync details counts one fewer, and says: \(line.label)")
         snapshot("cal-20-just-me")
     }
 
@@ -115,10 +116,13 @@ final class WallSharedCalendarTests: XCTestCase {
 
     /// Opens Sync details and returns this device's calendars line, on screen.
     private func calendarsLine(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons["settings-topic-sync"].tap()
         let details = app.buttons["sync-details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10), "iCloud sync has Sync details")
         for _ in 0..<8 where !details.isHittable { app.swipeUp() }
         details.tap()
-        let line = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Calendars, ")).firstMatch
+        // By its identifier: the list of topics has a "Calendars" row that says how many show.
+        let line = app.descendants(matching: .any).matching(identifier: "sync-details-calendars").firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 20), "Sync details has a line for this device's calendars")
         for _ in 0..<8 where !line.isHittable { app.swipeUp() }
         return line

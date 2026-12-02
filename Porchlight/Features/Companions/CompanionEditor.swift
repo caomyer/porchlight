@@ -126,7 +126,6 @@ struct CompanionSettingsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Companions")
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(store.snapshot.companions) { companion in
                     row(companion)
@@ -147,7 +146,7 @@ struct CompanionSettingsList: View {
                     }
                 }
             }
-            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .wallCover(item: $editing) { item in
             CompanionEditSheet(initial: item.draft) {

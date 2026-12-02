@@ -195,8 +195,9 @@ The phone's welcome screen for a device with no household now explains both ways
 
 ## The wall
 
-- **Settings, Family & devices (A3, D2):** everyone in the household with their state (this device, has a phone, invited, not joined), this device's name and role, an Invite button, and "Show a code to join" which opens the QR screen.
-  The owner can remove a participant from here.
+- **Settings, the household's page (A3, D2):** everyone in the household with their state (has a phone, invited, not joined), an Invite button, and "Show a code to join" which opens the QR screen.
+  A person's row opens their sheet, where their name and color are changed and where the owner can remove their devices.
+  This device's name and role are on the This iPad page (docs/design/wall-settings.md).
 - **Onboarding (A1):** two new steps on iPad: this device's role, and where the household lives (which iCloud account, and that it grows mainly with photos).
   An existing household that upgrades skips both and defaults to a shared screen.
 - **Arrivals (D1):** a row written by a personal device carries its tag.

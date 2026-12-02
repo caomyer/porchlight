@@ -40,14 +40,14 @@ final class HouseholdTests: XCTestCase, PhoneTestHelpers {
 
     func testFamilyAndDevicesShowsEveryoneAndBothWaysIn() {
         let app = launch(["-startScreen", "settings", "-debugSharing", "invited", "-debugSyncStatus", "upToDate"])
-        scroll(to: app.staticTexts["Who has the app"], in: app)
+        scroll(to: row(app, "James"), in: app)
         scroll(to: app.buttons["show-code"], in: app)
         XCTAssertTrue(row(app, "James").label.contains("Owner · James's iPhone"), row(app, "James").label)
         XCTAssertTrue(row(app, "James").label.contains("Joined"))
         XCTAssertTrue(row(app, "Mia").label.contains("Invited"), row(app, "Mia").label)
         XCTAssertTrue(row(app, "Ava").label.contains("Pitches in on this screen"), row(app, "Ava").label)
         XCTAssertTrue(app.staticTexts["The Lake House · stored in James's iCloud"].exists)
-        XCTAssertTrue(app.staticTexts["Shared iPad"].exists, "This iPad, by the name it has")
+        XCTAssertEqual(app.buttons["settings-topic-household"].value as? String, "3 people · 1 with the app", "The list of topics says the same")
         snapshot("80-family-and-devices")
 
         app.buttons["invite"].tap()
@@ -61,6 +61,10 @@ final class HouseholdTests: XCTestCase, PhoneTestHelpers {
         snapshot("82-family-join-code")
         app.buttons["Done"].tap()
         XCTAssertFalse(app.images["join-code"].waitForExistence(timeout: 2))
+
+        // This iPad has a topic of its own, by the name it has.
+        app.buttons["settings-topic-thisDevice"].tap()
+        XCTAssertTrue(app.staticTexts["Shared iPad"].waitForExistence(timeout: 5), "This iPad, by the name it has")
     }
 
     /// With sync off nothing is in iCloud: the card says so, and Invite says why it can't,
@@ -83,9 +87,13 @@ final class HouseholdTests: XCTestCase, PhoneTestHelpers {
 
     func testTheOwnerRemovesSomeonesPhone() {
         let app = launch(["-startScreen", "settings", "-debugSharing", "joined", "-debugSyncStatus", "upToDate"])
-        let remove = app.buttons["Remove Mia's devices"]
-        scroll(to: remove, in: app)
+        // A person's devices are in their sheet, with their name and color.
+        scroll(to: row(app, "Mia"), in: app)
         XCTAssertTrue(row(app, "Mia").label.contains("Mia's iPhone"), row(app, "Mia").label)
+        row(app, "Mia").tap()
+        let remove = app.buttons["Remove Mia's devices"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "Mia's sheet offers to remove her devices")
+        snapshot("83a-family-person")
         remove.tap()
         XCTAssertTrue(app.staticTexts["Remove Mia's iPhone?"].waitForExistence(timeout: 5))
         snapshot("83-family-remove")
@@ -98,7 +106,7 @@ final class HouseholdTests: XCTestCase, PhoneTestHelpers {
     }
 
     func testRenamingThisIPadFitsAboveTheKeyboard() {
-        let app = launch(["-startScreen", "settings", "-debugSharing", "invited", "-debugSyncStatus", "upToDate"])
+        let app = launch(["-startScreen", "settings", "-settingsTopic", "thisDevice", "-debugSharing", "invited", "-debugSyncStatus", "upToDate"])
         let change = app.buttons["change-this-device"]
         scroll(to: change, in: app)
         change.tap()
@@ -111,7 +119,7 @@ final class HouseholdTests: XCTestCase, PhoneTestHelpers {
         let save = app.buttons["save-device"]
         let keyboard = app.keyboards.firstMatch.frame
         XCTAssertLessThan(save.frame.maxY, keyboard.minY, "Save stays above the keyboard")
-        XCTAssertGreaterThan(app.staticTexts["This iPad"].frame.minY, 0, "and so does the sheet's title")
+        XCTAssertGreaterThan(app.staticTexts["this-device-title"].frame.minY, 0, "and so does the sheet's title")
         save.tap()
         XCTAssertTrue(app.staticTexts["Hallway iPad"].waitForExistence(timeout: 5))
     }
@@ -163,7 +171,7 @@ final class HouseholdTests: XCTestCase, PhoneTestHelpers {
     // MARK: A restored database
 
     func testARestoredCopyWaitsForAChoice() {
-        let app = launch(["-startScreen", "settings", "-debugSyncStatus", "restoredCopy"])
+        let app = launch(["-startScreen", "settings", "-settingsTopic", "sync", "-debugSyncStatus", "restoredCopy"])
         let title = app.staticTexts["This iPad's data was replaced by an older copy"]
         scroll(to: title, in: app)
         XCTAssertTrue(app.buttons["Use what is in iCloud"].exists)

@@ -5,37 +5,56 @@ private enum HomeSettingsSheet: Identifiable {
     case chore(Chore?)
     case reward(Reward?)
     case photos
+    /// A list's name and kind; nil is a new one.
+    case list(HomeList?)
 
     var id: String {
         switch self {
         case let .chore(chore): "chore-\(chore?.id.description ?? "new")"
         case let .reward(reward): "reward-\(reward?.id.description ?? "new")"
         case .photos: "photos"
+        case let .list(list): "list-\(list?.id.description ?? "new")"
         }
     }
 
     var width: CGFloat {
-        if case .photos = self { 780 } else { 640 }
+        switch self {
+        case .photos: 780
+        case .list: 520
+        case .chore, .reward: 640
+        }
     }
 }
 
 /// Chores, rewards, lists, the photo frame and night hours, inside Settings.
 struct HomeSettingsSection: View {
+    /// Which of Settings' topics this is: each shows its own part.
+    enum Part {
+        case choresAndRewards, lists, photoFrame
+    }
+
+    let part: Part
     @State private var sheet: HomeSettingsSheet?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            ChoresSettings(present: present)
-            RewardsSettings(present: present)
-            ListsSettings()
-            PhotoFrameSettings(managePhotos: { present(.photos) })
+        VStack(alignment: .leading, spacing: 22) {
+            switch part {
+            case .choresAndRewards:
+                ChoresSettings(present: present)
+                RewardsSettings(present: present)
+            case .lists:
+                ListsSettings(present: present)
+            case .photoFrame:
+                PhotoFrameSettings(managePhotos: { present(.photos) })
+            }
         }
-        .frame(maxWidth: 720, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .wallSheet(item: $sheet, width: sheet?.width ?? 640) { sheet in
             switch sheet {
             case let .chore(chore): ChoreEditor(chore: chore)
             case let .reward(reward): RewardEditor(reward: reward)
             case .photos: PhotoManager()
+            case let .list(list): ListSheet(list: list)
             }
         }
     }
@@ -45,18 +64,21 @@ struct HomeSettingsSection: View {
     }
 }
 
-/// A settings group: label, then a card of rows.
-private struct SettingsGroup<Content: View, Accessory: View>: View {
-    let title: String
+/// A settings group: label with its accessory, then a card of rows. With no title (the
+/// topic's own heading already says it) the card stands alone.
+struct SettingsGroup<Content: View, Accessory: View>: View {
+    var title: String?
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                SectionLabel(title)
-                Spacer()
-                accessory()
+            if let title {
+                HStack {
+                    SectionLabel(title)
+                    Spacer()
+                    accessory()
+                }
             }
             VStack(alignment: .leading, spacing: 0) {
                 content()
@@ -67,7 +89,7 @@ private struct SettingsGroup<Content: View, Accessory: View>: View {
 }
 
 /// One row inside a settings card, with a hairline between rows.
-private struct SettingsRow<Content: View>: View {
+struct SettingsRow<Content: View>: View {
     var showsDivider = true
     @ViewBuilder var content: () -> Content
 
@@ -82,7 +104,7 @@ private struct SettingsRow<Content: View>: View {
     }
 }
 
-private struct SmallButton: View {
+struct SmallButton: View {
     let title: String
     var symbol: String? = nil
     var role: ButtonRole? = nil
@@ -184,8 +206,9 @@ private struct ChoreSettingsRow: View {
                 SmallButton(title: "Restore") { store.setArchived(chore, false) }
                 SmallButton(title: "Delete", role: .destructive) { store.delete(chore) }
             } else {
+                // Archiving is in the editor, so a row offers one thing.
                 SmallButton(title: "Edit", action: onEdit)
-                SmallButton(title: "Archive") { store.setArchived(chore, true) }
+                    .accessibilityLabel("Edit \(chore.title)")
             }
         }
     }
@@ -248,15 +271,15 @@ private struct RewardsSettings: View {
 
 // MARK: - Lists
 
+/// The household's lists, each on a line that says what it holds. A list's name is plain
+/// text here and is changed in its sheet, as a chore's is.
 private struct ListsSettings: View {
     @Environment(HomeStore.self) private var store
-    @State private var newTitle = ""
-    @State private var newKind = ListKind.todo
-    @State private var names: [HomeList.ID: String] = [:]
+    let present: (HomeSettingsSheet) -> Void
 
     var body: some View {
         let lists = store.snapshot.lists
-        SettingsGroup(title: "Lists") {
+        SettingsGroup(title: nil) {
             EmptyView()
         } content: {
             ForEach(lists) { list in
@@ -265,46 +288,124 @@ private struct ListsSettings: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.muted)
                         .frame(width: 32)
-                    TextField("List name", text: name(for: list))
-                        .font(.body(16, weight: 700))
-                        .submitLabel(.done)
-                        .onSubmit { store.rename(list, to: names[list.id] ?? list.title) }
-                    Text("\(store.items(in: list).count) items · \(list.kind.label)")
-                        .font(.body(13, weight: 600))
-                        .foregroundStyle(Theme.muted)
-                    SmallButton(title: "Delete", role: .destructive) { store.delete(list) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(list.title).font(.body(16, weight: 700))
+                        Text(ListsSettings.detail(items: store.items(in: list).count, kind: list.kind))
+                            .font(.body(13, weight: 600))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    SmallButton(title: "Edit") { present(.list(list)) }
+                        .accessibilityLabel("Edit \(list.title)")
                 }
             }
-            SettingsRow(showsDivider: false) {
-                Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Theme.muted)
-                    .frame(width: 32)
-                TextField("New list", text: $newTitle)
-                    .font(.body(16, weight: 600))
-                    .submitLabel(.done)
-                    .onSubmit(add)
-                Picker("Kind", selection: $newKind) {
+            Button { present(.list(nil)) } label: {
+                SettingsRow(showsDivider: false) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 32)
+                    Text("Add a list")
+                        .font(.body(16, weight: 700))
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("new-list")
+        }
+    }
+
+    /// "6 items · Grocery".
+    static func detail(items: Int, kind: ListKind) -> String {
+        "\(items) \(items == 1 ? "item" : "items") · \(kind == .grocery ? "Grocery" : "To-do")"
+    }
+}
+
+/// A list's name and, for a new one, its kind; an existing list can be deleted here, after
+/// one more tap that says what goes with it.
+private struct ListSheet: View {
+    let list: HomeList?
+    @Environment(HomeStore.self) private var store
+    @Environment(\.closeWallSheet) private var close
+    @State private var title = ""
+    @State private var kind = ListKind.todo
+    @State private var confirmingDelete = false
+
+    private var trimmed: String { title.trimmingCharacters(in: .whitespaces) }
+
+    /// Compact enough to stay whole above the keyboard on the wall's 834 pt height.
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(list == nil ? "New list" : "Edit list").font(.display(30))
+            TextField("List name", text: $title)
+                .font(.body(18, weight: 600))
+                .submitLabel(.done)
+                .onSubmit(save)
+                .fieldStyle()
+                .accessibilityIdentifier("list-name")
+            if list == nil {
+                Picker("Kind", selection: $kind) {
                     ForEach(ListKind.allCases, id: \.self) { kind in
                         Text(kind == .grocery ? "Grocery" : "To-do").tag(kind)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 180)
-                Button("Add", action: add)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            if confirmingDelete, let list {
+                Text(ListSheet.deleteQuestion(title: list.title, items: store.items(in: list).count))
+                    .font(.body(15, weight: 600))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    Button("Delete list") {
+                        store.delete(list)
+                        close()
+                    }
+                    .buttonStyle(DestructiveButtonStyle())
+                    .accessibilityIdentifier("confirm-delete-list")
+                    Button("Keep it") { confirmingDelete = false }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
+            } else {
+                HStack(spacing: 12) {
+                    Button(list == nil ? "Add" : "Save", action: save)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(trimmed.isEmpty)
+                        .accessibilityIdentifier("save-list")
+                    Button("Cancel") { close() }
+                        .buttonStyle(SecondaryButtonStyle())
+                    Spacer(minLength: 0)
+                    if list != nil {
+                        Button("Delete…") { confirmingDelete = true }
+                            .font(.body(15, weight: 700))
+                            .foregroundStyle(Theme.danger)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("delete-list")
+                    }
+                }
+            }
+        }
+        .onAppear {
+            title = list?.title ?? ""
+            kind = list?.kind ?? .todo
         }
     }
 
-    private func name(for list: HomeList) -> Binding<String> {
-        let id = list.id
-        return Binding(get: { names[id] ?? list.title }, set: { names[id] = $0 })
+    /// "Delete Groceries and the 6 items on it? This can't be undone."
+    static func deleteQuestion(title: String, items: Int) -> String {
+        switch items {
+        case 0: "Delete \(title)? It's empty. This can't be undone."
+        case 1: "Delete \(title) and the 1 item on it? This can't be undone."
+        default: "Delete \(title) and the \(items) items on it? This can't be undone."
+        }
     }
 
-    private func add() {
-        if store.createList(title: newTitle, kind: newKind) { newTitle = "" }
+    private func save() {
+        guard !trimmed.isEmpty else { return }
+        let saved = if let list { trimmed == list.title || store.rename(list, to: trimmed) } else { store.createList(title: trimmed, kind: kind) }
+        if saved { close() }
     }
 }
 
@@ -319,14 +420,17 @@ private struct PhotoFrameSettings: View {
     /// `@AppStorage` the picker sometimes showed the new choice while the rows under it
     /// still followed the old one (the photo list stayed under "Porch view").
     @State private var show = FrameShow(rawValue: UserDefaults.standard.string(forKey: AmbientSettings.showKey) ?? "") ?? .photos
+    @AppStorage(DisplaySettings.ambientMinutesKey) private var ambientMinutes = DisplaySettings.defaultAmbientMinutes
     @AppStorage(AmbientSettings.nightEnabledKey) private var nightEnabled = true
     @AppStorage(AmbientSettings.nightStartKey) private var nightStart = NightWindow.default.start
     @AppStorage(AmbientSettings.nightEndKey) private var nightEnd = NightWindow.default.end
 
     var body: some View {
-        SettingsGroup(title: "Photo frame") {
-            if show == .photos { AddPhotosButton() }
+        SettingsGroup(title: nil) {
+            EmptyView()
         } content: {
+            idleRow
+            divider
             showRow
             if show == .photos {
                 divider
@@ -342,6 +446,27 @@ private struct PhotoFrameSettings: View {
 
     private var divider: some View {
         Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 12)
+    }
+
+    /// How long without a touch before the frame starts. Pills, so every choice shows.
+    private var idleRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Start after")
+                    .font(.body(17, weight: 600))
+                Text("This long without a touch, and the wall shows the photo frame with the clock.")
+                    .font(.body(14))
+                    .foregroundStyle(Theme.muted)
+            }
+            Picker("Photo frame when idle", selection: $ambientMinutes) {
+                ForEach(IdleChoice.all(including: ambientMinutes), id: \.self) { minutes in
+                    Text(IdleChoice.label(minutes)).tag(minutes)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("idle-minutes")
+        }
+        .padding(12)
     }
 
     private var showRow: some View {
@@ -375,6 +500,7 @@ private struct PhotoFrameSettings: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("managePhotos")
             }
+            AddPhotosButton()
         }
         .padding(12)
     }
@@ -618,5 +744,20 @@ private struct PhotoThumbnail: View {
             .task(id: url) {
                 image = await AmbientPhotoLibrary.loadForDisplay(url, maxPixelSize: 400)
             }
+    }
+}
+
+/// How long the wall waits before the photo frame, as Settings offers and words it.
+enum IdleChoice {
+    static let offered = [0, 2, 5, 10, 30]
+
+    /// The offered waits, with the saved one among them when it is none of those.
+    static func all(including saved: Int) -> [Int] {
+        offered.contains(saved) ? offered : (offered + [saved]).sorted()
+    }
+
+    /// "Never", "5 min".
+    static func label(_ minutes: Int) -> String {
+        minutes == 0 ? "Never" : "\(minutes) min"
     }
 }

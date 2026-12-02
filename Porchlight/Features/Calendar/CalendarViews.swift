@@ -585,10 +585,13 @@ private struct CountdownRow: View {
 /// Calendar section inside Settings.
 struct CalendarSettingsSection: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Calendars")
+        VStack(alignment: .leading, spacing: 12) {
             CalendarSourcesPanel()
-                .frame(maxWidth: 900, alignment: .leading)
+            Text("Porchlight adds or changes an event only when you do, in the calendar your household chooses.")
+                .font(.body(13.5, weight: 600))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
         }
     }
 }

@@ -101,7 +101,7 @@ final class FirstRunTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Test House lives in your iCloud"].waitForExistence(timeout: 5))
         snapshot("35-onboarding-icloud")
         app.buttons["Invite phones now"].tap()
-        XCTAssertTrue(app.staticTexts["Who has the app"].waitForExistence(timeout: 10), "Setup ends on Family & devices")
+        XCTAssertTrue(app.buttons["add-person"].waitForExistence(timeout: 10), "Setup ends on the household, with its people")
         XCTAssertTrue(app.buttons["Invite someone"].isHittable, "with the invite on screen")
         snapshot("36-onboarding-ends-on-family")
 
@@ -109,6 +109,9 @@ final class FirstRunTests: XCTestCase {
         let settings = app.buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
+        let calendars = app.buttons["settings-topic-calendars"]
+        XCTAssertTrue(calendars.waitForExistence(timeout: 10))
+        calendars.tap()
         XCTAssertTrue(app.buttons["\(calendarName) belongs to Mia"].waitForExistence(timeout: 10), "Settings should keep the assignment")
         snapshot("34-settings-calendars")
     }

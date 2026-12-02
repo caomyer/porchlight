@@ -12,7 +12,6 @@ struct SyncSettingsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("iCloud sync")
             switch sync.decision {
             case .accountChanged?:
                 accountDecision
@@ -39,7 +38,6 @@ struct SyncSettingsSection: View {
                     SyncDetails()
                 }
                 .card(padding: 16)
-                .frame(maxWidth: 980)
             }
         }
         .accessibilityElement(children: .contain)
@@ -124,7 +122,6 @@ struct SyncSettingsSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 16)
-        .frame(maxWidth: 980)
     }
 }
 

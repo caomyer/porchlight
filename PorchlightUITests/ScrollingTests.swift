@@ -4,27 +4,32 @@ import XCTest
 /// idle timer, and that watcher must never steal pans from a scroll view.
 @MainActor
 final class ScrollingTests: XCTestCase {
+    /// Settings' longest topic, the chores and rewards (with the sample's timed chores it is
+    /// taller than the wall), follows a finger while the list of topics stays where it is.
     func testSettingsScrollsToTheLastSection() {
         let app = XCUIApplication.porchlight()
-        app.launchArguments = ["-sampleHousehold", "-startScreen", "settings"]
+        app.launchArguments = ["-sampleHousehold", "-sampleChoreTimes", "YES", "-startScreen", "settings", "-settingsTopic", "chores"]
         app.launch()
 
-        let householdName = app.textFields["Household name"].firstMatch
+        let householdName = app.staticTexts["settings-page-title"].firstMatch
         XCTAssertTrue(householdName.waitForExistence(timeout: 30))
-        let lastRow = app.staticTexts["Photo frame when idle"].firstMatch
+        let topics = app.buttons["settings-topic-household"]
+        let topicsBefore = topics.frame
+        let lastRow = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Ice cream trip")).firstMatch
         XCTAssertTrue(lastRow.waitForExistence(timeout: 10))
         let screen = app.windows.firstMatch.frame
-        XCTAssertGreaterThan(lastRow.frame.minY, screen.maxY, "The display section should start below the fold")
+        XCTAssertGreaterThan(lastRow.frame.maxY, screen.maxY, "The last reward should start below the fold")
 
         for _ in 0..<10 where lastRow.frame.maxY > screen.maxY {
             let window = app.windows.firstMatch
-            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8))
+            let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
 
         XCTAssertLessThanOrEqual(lastRow.frame.maxY, screen.maxY, "Swiping up should bring the last section on screen")
-        XCTAssertLessThan(householdName.frame.maxY, screen.minY + 1, "The household section should have scrolled off the top")
+        XCTAssertLessThan(householdName.frame.maxY, screen.minY + 1, "The topic's title should have scrolled off the top")
+        XCTAssertEqual(topics.frame, topicsBefore, "and the list of topics stays in reach")
     }
 
     /// What only the real wall can get wrong about going idle, in two launches that no slow
