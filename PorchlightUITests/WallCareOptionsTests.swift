@@ -29,9 +29,16 @@ final class WallCareOptionsTests: XCTestCase, PhoneTestHelpers {
         add.tap()
         let emoji = app.textFields["option-emoji"], name = app.textFields["option-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        // A name the routine already has is refused, in words, however it is typed. Done
+        // first, while only letters have been typed (see below).
+        type("pee", into: name, in: app)
+        app.buttons["option-add"].tap()
+        XCTAssertEqual(app.staticTexts["option-error"].label, "This routine already has Pee.")
+        // The name first, key by key and checked, then the emoji: on a hosted Mac, letters
+        // typed after an emoji never arrived (run 46851306778), the keyboard having changed.
+        type("Limping", into: name, in: app)
         emoji.tap()
         emoji.typeText("🩹")
-        type("Limping", into: name, in: app)
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         XCTAssertLessThan(app.buttons["option-add"].frame.maxY, keyboard.frame.minY, "Add stays above the keyboard")
@@ -39,15 +46,6 @@ final class WallCareOptionsTests: XCTestCase, PhoneTestHelpers {
         app.buttons["option-add"].tap()
         XCTAssertTrue(option(app, "Limping").waitForExistence(timeout: 5), "The new option joins the list")
         XCTAssertTrue(app.staticTexts["🩹 Limping"].exists)
-
-        // The same name again is refused, in words.
-        app.buttons["add-option"].tap()
-        emoji.tap()
-        emoji.typeText("🦵")
-        type("limping", into: name, in: app)
-        app.buttons["option-add"].tap()
-        XCTAssertEqual(app.staticTexts["option-error"].label, "This routine already has Limping.")
-        app.buttons["Cancel"].firstMatch.tap()
 
         app.buttons["Remove Pee"].tap()
         XCTAssertTrue(option(app, "Pee").waitForNonExistence(timeout: 5), "The ✕ takes an option off")
