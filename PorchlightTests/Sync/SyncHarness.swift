@@ -76,13 +76,18 @@ final class SyncHarness {
 
         var yoyo = CompanionDraft.new(species: .dog)
         yoyo.name = "Yo-Yo"
+        // An option of the household's own on the walk, ticked below.
+        yoyo.routines[0].ticks.append(try CareOptionRules.adding(emoji: "🩹", name: "Limping", to: yoyo.routines[0].ticks))
         yoyo.photo = try CompanionPhotos.prepared(try #require(Self.image().jpegData(compressionQuality: 0.8)))
         let companionId = try database.saveCompanion(yoyo, householdId: household.id)
         try database.saveSticker(try #require(Self.image().pngData()), companionId: companionId, by: people[0])
         let walk = try #require(try database.writer.read { db in
             try CareRoutine.filter(Column("companionId") == companionId).fetchOne(db)
         })
-        _ = try database.logCare(routineId: walk.id, CareLogDraft(people: people, occurredAt: CompanionClock.now(), vibe: .smooth))
+        let limping = try #require(try database.writer.read { db in try CareOption.filter(Column("careRoutineId") == walk.id).fetchOne(db) })
+        _ = try database.logCare(
+            routineId: walk.id, CareLogDraft(people: people, occurredAt: CompanionClock.now(), vibe: .smooth, options: [limping.id])
+        )
 
         let chore = try database.saveChore(
             ChoreDraft(title: "Dishes", emoji: "🍽️", ownerId: people[0], recurrence: .daily, anchorDay: today, timeHint: nil, timeOfDay: 19 * 60, stars: 1),

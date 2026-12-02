@@ -4,6 +4,9 @@ import Foundation
 struct CareEntry: Equatable, Identifiable, Sendable {
     var log: CareLog
     var people: [Person.ID]
+    /// The household's own options this log ticked, in the routine's order (`ticks` adds
+    /// Pee and Poo, which are the log's own).
+    var options: [CareOption] = []
 
     var id: CareLog.ID { log.id }
     var time: Date { log.occurredAt }
@@ -221,9 +224,12 @@ enum CareLogic {
         var slotsSoFar = 0
         var totalMinutes = 0
         var timedCount = 0
-        var pee = 0
-        var poo = 0
+        /// How many of the week's logs ticked each thing.
+        var ticked: [CareTick.Key: Int] = [:]
         var stars = 0
+
+        var pee: Int { ticked[.pee] ?? 0 }
+        var poo: Int { ticked[.poo] ?? 0 }
 
         var averageMinutes: Int? { timedCount > 0 ? Int((Double(totalMinutes) / Double(timedCount)).rounded()) : nil }
     }
@@ -239,8 +245,7 @@ enum CareLogic {
                     stats.totalMinutes += minutes
                     stats.timedCount += 1
                 }
-                if entry.log.pee == true { stats.pee += 1 }
-                if entry.log.poo == true { stats.poo += 1 }
+                for tick in entry.ticks { stats.ticked[tick.key, default: 0] += 1 }
             }
             for slot in slots(for: routine, on: day, byDay: byDay, now: now, calendar: calendar) {
                 switch slot.state {

@@ -203,9 +203,9 @@ enum CareText {
         CareTime.hour(CareLogic.minuteOfDay(date, calendar: calendar))
     }
 
-    /// "💧💩" for what was logged.
-    static func business(_ log: CareLog, spaced: Bool = false) -> String {
-        [log.pee == true ? "💧" : nil, log.poo == true ? "💩" : nil].compactMap { $0 }.joined(separator: spaced ? " " : "")
+    /// "💧💩" for what a log ticked: Pee, Poo and the household's own options.
+    static func ticked(_ entry: CareEntry, spaced: Bool = false) -> String {
+        CareTick.emoji(entry.ticks, spaced: spaced)
     }
 
     /// "8:12 · 25 min · 💧💩".
@@ -213,8 +213,8 @@ enum CareText {
         var parts: [String] = []
         if includeTime { parts.append(time(entry.time, calendar: calendar)) }
         if let minutes = entry.log.durationMinutes { parts.append("\(minutes) min") }
-        let business = business(entry.log)
-        if !business.isEmpty { parts.append(business) }
+        let ticked = ticked(entry)
+        if !ticked.isEmpty { parts.append(ticked) }
         return parts.joined(separator: " · ")
     }
 

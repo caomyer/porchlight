@@ -25,6 +25,8 @@ struct CompanionSnapshot: Equatable, Sendable {
     var routines: [CareRoutine] = []
     /// Every care log with its people, oldest first.
     var entries: [CareEntry] = []
+    /// Every option a household added to a routine, those no longer asked for included.
+    var options: [CareOption] = []
 
     static let empty = CompanionSnapshot()
 
@@ -81,14 +83,35 @@ struct CompanionSnapshot: Equatable, Sendable {
             """, arguments: [householdId]) {
             peopleByLog[link.careLogId, default: []].append(link.personId)
         }
+        let options = try CareOption.fetchAll(db, sql: """
+            SELECT careOption.* FROM careOption
+            JOIN careRoutine ON careRoutine.id = careOption.careRoutineId
+            JOIN companion ON companion.id = careRoutine.companionId
+            WHERE companion.householdId = ?
+            ORDER BY careOption.sortOrder, careOption.createdAt, careOption.id
+            """, arguments: [householdId])
+        let optionById = Dictionary(options.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let optionOrder = Dictionary(options.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var optionsByLog: [CareLog.ID: [CareOption]] = [:]
+        // A tick whose option hasn't arrived yet (a sync in two parts) shows once it has.
+        for link in try CareLogOption.fetchAll(db, sql: """
+            SELECT careLogOption.* FROM careLogOption
+            JOIN careLog ON careLog.id = careLogOption.careLogId
+            JOIN careRoutine ON careRoutine.id = careLog.careRoutineId
+            JOIN companion ON companion.id = careRoutine.companionId
+            WHERE companion.householdId = ?
+            """, arguments: [householdId]) {
+            if let option = optionById[link.optionId] { optionsByLog[link.careLogId, default: []].append(option) }
+        }
         let entries = logs.map { log in
             let people = (peopleByLog[log.id] ?? []).sorted { (order[$0] ?? .max, $0) < (order[$1] ?? .max, $1) }
-            return CareEntry(log: log, people: people)
+            let ticked = (optionsByLog[log.id] ?? []).sorted { (optionOrder[$0.id] ?? .max) < (optionOrder[$1.id] ?? .max) }
+            return CareEntry(log: log, people: people, options: ticked)
         }
         return CompanionSnapshot(
             household: household, people: everyone.active, everyone: everyone,
             companions: companions, photos: photos, characters: try AppDatabase.characterLooks(db, householdId: householdId),
-            routines: routines, entries: entries
+            routines: routines, entries: entries, options: options
         )
     }
 
@@ -290,7 +313,10 @@ final class CompanionStore: StoredFirstObservable {
 
     /// A saved companion as a draft to edit, with its routines and photo.
     func draft(of companion: Companion) -> CompanionDraft {
-        CompanionDraft(companion, routines: snapshot.routines(of: companion.id), photo: try? database.companionPhoto(id: companion.id))
+        CompanionDraft(
+            companion, routines: snapshot.routines(of: companion.id), photo: try? database.companionPhoto(id: companion.id),
+            options: snapshot.options
+        )
     }
 
     /// Saves a companion draft. Returns the companion id, or nil when validation failed.

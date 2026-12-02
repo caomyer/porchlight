@@ -19,6 +19,27 @@ struct CareRoutineDraft: Equatable, Identifiable, Sendable {
     var trackedFields: [CareField]
     var stars: Int
     var nudgeAfterMinutes: Int?
+    /// The options the household added, in order. Pee and Poo are not here: they are in
+    /// `trackedFields`, where builds from before options look for them.
+    private(set) var ownOptions: [CareOptionDraft] = []
+
+    /// What a log can tick, in order: Pee and Poo when the routine asks for them, then
+    /// the household's own. On the screen it is one list; setting it sorts out which two
+    /// live in `trackedFields`.
+    var ticks: [CareOptionDraft] {
+        get {
+            (trackedFields.contains(.pee) ? [CareOptionDraft(.pee)] : []) + (trackedFields.contains(.poo) ? [CareOptionDraft(.poo)] : []) + ownOptions
+        }
+        set {
+            ownOptions = newValue.filter { $0.key != .pee && $0.key != .poo }
+            // Only what changed, so a routine whose Pee and Poo stay is stored as it was.
+            for (key, field) in [(CareTick.Key.pee, CareField.pee), (.poo, .poo)] {
+                let wanted = newValue.contains { $0.key == key }
+                if wanted && !trackedFields.contains(field) { trackedFields.append(field) }
+                if !wanted { trackedFields.removeAll { $0 == field } }
+            }
+        }
+    }
 
     init(
         kind: CareKind,
@@ -42,13 +63,16 @@ struct CareRoutineDraft: Equatable, Identifiable, Sendable {
         self.nudgeAfterMinutes = nudgeAfterMinutes
     }
 
-    init(_ routine: CareRoutine) {
+    /// - Parameter options: The household's own options, of any routine: this one's that
+    ///   are still asked for are taken, in order.
+    init(_ routine: CareRoutine, options: [CareOption] = []) {
         self.init(
             kind: routine.kind, title: routine.title, emoji: routine.emoji, recurrence: routine.recurrence,
             startDay: routine.anchorDay.isEmpty ? nil : routine.start, windows: routine.windows, trackedFields: routine.trackedFields,
             stars: routine.stars, nudgeAfterMinutes: routine.nudgeAfterMinutes
         )
         routineId = routine.id
+        ownOptions = CareTick.asked(by: routine, options: options).filter { $0.key != .pee && $0.key != .poo }.map(CareOptionDraft.init)
     }
 
     /// The routine as it would be stored, for previews and the logic.
@@ -95,11 +119,11 @@ struct CompanionDraft: Equatable, Sendable {
         self.routines = routines
     }
 
-    init(_ companion: Companion, routines: [CareRoutine], photo: Data?) {
+    init(_ companion: Companion, routines: [CareRoutine], photo: Data?, options: [CareOption] = []) {
         self.init(
             companionId: companion.id, name: companion.name, species: companion.species, coat: companion.coat,
             photo: photo, about: companion.about, birthDate: companion.birthDate,
-            tone: companion.captionTone, routines: routines.map(CareRoutineDraft.init)
+            tone: companion.captionTone, routines: routines.map { CareRoutineDraft($0, options: options) }
         )
     }
 }
@@ -120,6 +144,8 @@ struct CareLogDraft: Equatable, Sendable {
     var poo: Bool?
     var vibe: CareVibe?
     var note: String?
+    /// The household's own options it ticks; Pee and Poo are `pee` and `poo`.
+    var options: [CareOption.ID] = []
 }
 
 extension CareLogDraft {
@@ -127,7 +153,8 @@ extension CareLogDraft {
     init(_ entry: CareEntry) {
         self.init(
             people: entry.people, occurredAt: entry.log.occurredAt, durationMinutes: entry.log.durationMinutes,
-            pee: entry.log.pee, poo: entry.log.poo, vibe: entry.log.vibe, note: entry.log.note
+            pee: entry.log.pee, poo: entry.log.poo, vibe: entry.log.vibe, note: entry.log.note,
+            options: entry.options.map(\.id)
         )
     }
 }
@@ -285,11 +312,65 @@ extension AppDatabase {
                     routine.id = .new()
                     try routine.insert(db)
                 }
+                try Self.writeOptions(try CareOptionRules.validated(routineDraft.ticks), of: routine.id, now: now, db: db)
             }
             for id in existingIds.subtracting(keptIds) {
                 _ = try CareRoutine.deleteOne(db, id: id)
             }
             return companionId
+        }
+    }
+
+    /// Makes a routine's own options what the draft lists (Pee and Poo are the routine's
+    /// `trackedFields`, written with it). An option left out is stopped, never deleted, so
+    /// the logs that ticked it keep saying what it was; one that didn't change isn't
+    /// written again, so saving a companion sends iCloud only what changed.
+    private static func writeOptions(_ drafts: [CareOptionDraft], of routineId: CareRoutine.ID, now: Date, db: Database) throws {
+        let existing = try CareOption.filter(Column("careRoutineId") == routineId).fetchAll(db)
+        var kept = Set<CareOption.ID>()
+        var order = 0
+        for draft in drafts {
+            guard draft.key != .pee, draft.key != .poo else { continue }
+            defer { order += 1 }
+            // The option it was, or one of the same name: a draft saved twice, or an option
+            // taken off and added back, is the same option, and its old logs know it again.
+            let known: CareOption? = if case let .option(id)? = draft.key, let same = existing.first(where: { $0.id == id }) {
+                same
+            } else {
+                existing.first { !kept.contains($0.id) && $0.name.caseInsensitiveCompare(draft.name) == .orderedSame }
+            }
+            if var option = known {
+                kept.insert(option.id)
+                let before = option
+                option.emoji = draft.emoji
+                option.name = draft.name
+                option.sortOrder = order
+                option.stoppedAt = nil
+                if option != before { try option.update(db) }
+            } else {
+                try CareOption(careRoutineId: routineId, emoji: draft.emoji, name: draft.name, sortOrder: order, createdAt: now).insert(db)
+            }
+        }
+        for var option in existing where !kept.contains(option.id) && option.stoppedAt == nil {
+            option.stoppedAt = now
+            try option.update(db)
+        }
+    }
+
+    /// Makes a log tick exactly `wanted`, of its routine's own options: one it already
+    /// ticks keeps its row untouched, as a person on it does (`updateCareLog`). An option
+    /// the routine no longer asks for can stay ticked or be unticked, never newly ticked.
+    private static func writeTicks(_ wanted: [CareOption.ID], of logId: CareLog.ID, routineId: CareRoutine.ID, in db: Database) throws {
+        let options = try CareOption.filter(Column("careRoutineId") == routineId).fetchAll(db)
+        let current = try CareLogOption.filter(Column("careLogId") == logId).fetchAll(db)
+        let ticked = Set(current.map(\.optionId))
+        let allowed = Set(options.filter { $0.isAsked || ticked.contains($0.id) }.map(\.id))
+        let wanted = Set(wanted).intersection(allowed)
+        for row in current where !wanted.contains(row.optionId) {
+            _ = try row.delete(db)
+        }
+        for id in wanted.subtracting(ticked).sorted(by: { $0.description < $1.description }) {
+            try CareLogOption(careLogId: logId, optionId: id).insert(db)
         }
     }
 
@@ -400,6 +481,7 @@ extension AppDatabase {
         log.apply(draft, note: note, routine: routine)
         try log.insert(db)
         try Self.replacePeople(of: log.id, with: draft.people, in: db)
+        try Self.writeTicks(draft.options, of: log.id, routineId: routine.id, in: db)
         return log
     }
 
@@ -434,6 +516,7 @@ extension AppDatabase {
             }
             let kept = Set(current.map(\.personId))
             try Self.replacePeople(of: id, with: draft.people.filter { !kept.contains($0) }, in: db)
+            try Self.writeTicks(draft.options, of: id, routineId: routine.id, in: db)
             return log
         }
     }

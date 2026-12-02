@@ -188,6 +188,20 @@ enum SyncSchema {
             """),
     ]
 
+    /// The tables "companions v5" adds (docs/design/companion-care.md, "Options"): an option
+    /// a household added to a routine, and an option ticked on a log. Each hangs off a
+    /// table every device already has, and a tick names its option with a plain id, since
+    /// no new table may hang off another new one (see `recipeTables`).
+    static let careOptionTables: [Table] = [
+        Table(name: "careOption", parent: "careRoutine", columns: """
+            \(id), \(parent("careRoutineId", "careRoutine")), "emoji" TEXT NOT NULL, "name" TEXT NOT NULL,
+            "sortOrder" INTEGER NOT NULL, "stoppedAt" TEXT, "createdAt" TEXT NOT NULL
+            """),
+        Table(name: "careLogOption", parent: "careLog", columns: """
+            \(id), \(parent("careLogId", "careLog")), "optionId" TEXT NOT NULL
+            """),
+    ]
+
     /// The rows that say which device wrote them ("from Mia's phone"). Each gains a nullable
     /// `deviceId`, a plain id: rows from before have none, and show no tag.
     static let stampedTables = ["careLog", "journalEntry", "choreCompletion", "rewardRedemption", "listItem"]
@@ -195,7 +209,7 @@ enum SyncSchema {
     /// Every table, synced or not, in the order the migrations create them.
     static var all: [Table] {
         tables + photoTables + householdTables + dishTables + recipeTables + calendarTables + homeCalendarTables
-            + characterTables
+            + characterTables + careOptionTables
     }
 
     /// Every synced table, parents before children, in the order the sync engine is given them.

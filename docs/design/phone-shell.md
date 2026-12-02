@@ -83,7 +83,7 @@ The stores observe the database, and Today redraws every minute, so a log from a
 One tap logs care for me now, credited to me and anyone picked under "Also went".
 `PocketLogging` writes it and shows a toast with Undo; Undo deletes the log.
 "More…" opens `PocketCareSheet`, and so does catching up: Today's banner and a missed row in a companion's week open it for that slot and day (`PocketCareSheet.Request.catchUp`), at the slot's usual time, with you picked as who went, so Save works at once.
-There is one care sheet on the phone, and it asks what the wall's does: when, how long, who, business, vibe and a note.
+There is one care sheet on the phone, and it asks what the wall's does: when, how long, who, what happened (Pee, Poo and the household's own options, companion-care.md, "Options"), vibe and a note.
 
 Never confidently out of date (rule 10): one tap and catch-up call `AppDatabase.logCare(routineId:slot:on:_:now:)`, which reads the slot again inside the write.
 The care sheet writes before it closes (`PocketLogging.save`): a log the rules turn down keeps the sheet open with the reason, and one that saves closes it with its toast.

@@ -173,6 +173,7 @@ struct SyncSchemaRulesTests {
         "calendarFeed": "device", "sharedCalendar": "calendarFeed", "sharedEvent": "sharedCalendar",
         "homeCalendar": "household", "eventFor": "household",
         "companionCharacter": "companion", "companionCharacterImage": "companion",
+        "careOption": "careRoutine", "careLogOption": "careLog",
     ]
 
     /// Tables keyed by their parent's id, one row per parent, instead of an id of their own.

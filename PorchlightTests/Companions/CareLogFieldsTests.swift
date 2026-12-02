@@ -8,7 +8,7 @@ struct CareLogFieldsTests {
     private typealias F = CareFixture
 
     private func day(_ key: DayKey, history: [CareEntry] = [], routine: CareRoutine = F.walk) -> CareLogDay {
-        CareLogDay(routine: routine, day: key, today: F.key(7), now: F.date(18, 0), calendar: F.calendar, history: history)
+        CareLogDay(routine: routine, asking: CareTick.builtIn(for: routine), day: key, today: F.key(7), now: F.date(18, 0), calendar: F.calendar, history: history)
     }
 
     @Test("The wall picks someone only when there is nobody else it could be, and Save says who it waits for")

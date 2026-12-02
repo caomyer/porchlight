@@ -62,6 +62,8 @@ struct SyncDeferrals: Equatable, Sendable {
         switch recordType {
         case "careLogPerson": "who walked or fed"
         case "careLog": "a walk or meal"
+        case "careLogOption": "what happened on a walk or meal"
+        case "careOption": "an option of a routine"
         case "journalEntryEater": "who ate"
         case "journalEntry": "a meal"
         case "choreCompletion": "a chore done"

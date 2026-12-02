@@ -33,6 +33,12 @@ enum CompanionSamples {
         if withSticker || UserDefaults.standard.bool(forKey: "samplePhoto") {
             draft.photo = CharacterPlaceholders.photo()
         }
+        // `-sampleCareOption YES`: an option of the household's own on the walk and one on
+        // the meals, beside the walk's Pee and Poo (docs/design/companion-care.md, "Options").
+        if UserDefaults.standard.bool(forKey: "sampleCareOption") {
+            draft.routines[0].ticks.append(try CareOptionRules.adding(emoji: "🩹", name: "Limping", to: draft.routines[0].ticks))
+            draft.routines[1].ticks.append(try CareOptionRules.adding(emoji: "😋", name: "Ate it all", to: draft.routines[1].ticks))
+        }
         // The routines started with the 34 days of history below.
         let started = DayKey(now, calendar: calendar).adding(days: -34, calendar: calendar)
         for index in draft.routines.indices { draft.routines[index].startDay = started }

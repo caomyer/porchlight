@@ -122,6 +122,7 @@ struct AppDatabase: Sendable {
         registerHomeCalendarMigrations(&migrator)
         registerCharacterMigrations(&migrator)
         registerHomeMigrationsAfterSync(&migrator)
+        registerCareOptionMigrations(&migrator)
         return migrator
     }
 }

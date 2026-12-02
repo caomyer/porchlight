@@ -201,14 +201,15 @@ private struct CareLogForm: View {
                     }
                 }
             }
-            if routine.tracks(.pee) || routine.tracks(.poo) {
-                label("Business")
+            let asking = logDay.asking
+            if !asking.isEmpty {
+                label(CareLogWording.whatHappened)
                 FlowLayout(spacing: 8) {
-                    if routine.tracks(.pee) { ChoicePill(title: "💧 Pee", isSelected: fields.pee) { fields.pee.toggle() } }
-                    if routine.tracks(.poo) { ChoicePill(title: "💩 Poo", isSelected: fields.poo) { fields.poo.toggle() } }
-                    ChoicePill(title: "🤷 Nothing doing", isSelected: !fields.pee && !fields.poo) {
-                        fields.pee = false
-                        fields.poo = false
+                    ForEach(asking) { tick in
+                        ChoicePill(title: tick.title, isSelected: fields.ticked.contains(tick.key)) { fields.toggle(tick) }
+                    }
+                    ChoicePill(title: CareLogWording.nothing, isSelected: fields.ticked.isDisjoint(with: asking.map(\.key))) {
+                        fields.tickNothing()
                     }
                 }
             }
@@ -341,7 +342,7 @@ private struct CareLogForm: View {
     /// The log's day and the times it can take.
     private var logDay: CareLogDay {
         CareLogDay.forSheet(
-            routine: routine, editing: editing, catchUpDay: catchUp?.day, today: report.today, now: report.now,
+            routine: routine, options: store.snapshot.options, editing: editing, catchUpDay: catchUp?.day, today: report.today, now: report.now,
             calendar: store.snapshot.calendar, history: store.snapshot.entries(of: routine.id)
         )
     }

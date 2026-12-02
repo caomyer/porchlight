@@ -80,6 +80,24 @@ enum SyncMirror {
         var personId: UUID
     }
 
+    // Options a household adds to a routine's logs (docs/design/companion-care.md, "Options").
+
+    @Table("careOption") struct CareOption {
+        let id: UUID
+        var careRoutineId: UUID
+        var emoji: String
+        var name: String
+        var sortOrder: Int
+        var stoppedAt: Date?
+        var createdAt: Date
+    }
+
+    @Table("careLogOption") struct CareLogOption {
+        let id: UUID
+        var careLogId: UUID
+        var optionId: UUID
+    }
+
     @Table("journal") struct Journal {
         let id: UUID
         var householdId: UUID
@@ -415,6 +433,7 @@ extension SyncMirror {
         CalendarFeed.self, SharedCalendar.self, SharedEvent.self,
         HomeCalendar.self, EventFor.self,
         CompanionCharacter.self, CompanionCharacterImage.self,
+        CareOption.self, CareLogOption.self,
     ]
 
     /// The zone the household lives in, the engine's own default.
@@ -444,6 +463,7 @@ extension SyncMirror {
             CalendarFeed.self, SharedCalendar.self, SharedEvent.self,
             HomeCalendar.self, EventFor.self,
             CompanionCharacter.self, CompanionCharacterImage.self,
+            CareOption.self, CareLogOption.self,
             containerIdentifier: SyncController.containerIdentifier,
             defaultZone: zone,
             startImmediately: false,

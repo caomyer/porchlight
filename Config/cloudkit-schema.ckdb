@@ -76,6 +76,25 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
+    RECORD TYPE careLogOption (
+        "___createTime"                                  TIMESTAMP,
+        "___createdBy"                                   REFERENCE,
+        "___etag"                                        STRING,
+        "___modTime"                                     TIMESTAMP,
+        "___modifiedBy"                                  REFERENCE,
+        "___recordID"                                    REFERENCE,
+        careLogId                                        ENCRYPTED STRING,
+        id                                               ENCRYPTED STRING,
+        optionId                                         ENCRYPTED STRING,
+        sqlitedata_icloud_userModificationTime           ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_careLogId ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_id        ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_optionId  ENCRYPTED INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
     RECORD TYPE careLogPerson (
         "___createTime"                                  TIMESTAMP,
         "___createdBy"                                   REFERENCE,
@@ -90,6 +109,33 @@ DEFINE SCHEMA
         sqlitedata_icloud_userModificationTime_careLogId ENCRYPTED INT64,
         sqlitedata_icloud_userModificationTime_id        ENCRYPTED INT64,
         sqlitedata_icloud_userModificationTime_personId  ENCRYPTED INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE careOption (
+        "___createTime"                                      TIMESTAMP,
+        "___createdBy"                                       REFERENCE,
+        "___etag"                                            STRING,
+        "___modTime"                                         TIMESTAMP,
+        "___modifiedBy"                                      REFERENCE,
+        "___recordID"                                        REFERENCE,
+        careRoutineId                                        ENCRYPTED STRING,
+        createdAt                                            ENCRYPTED TIMESTAMP,
+        emoji                                                ENCRYPTED STRING,
+        id                                                   ENCRYPTED STRING,
+        name                                                 ENCRYPTED STRING,
+        sortOrder                                            ENCRYPTED INT64,
+        stoppedAt                                            ENCRYPTED TIMESTAMP,
+        sqlitedata_icloud_userModificationTime               ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_careRoutineId ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_createdAt     ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_emoji         ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_id            ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_name          ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_sortOrder     ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_stoppedAt     ENCRYPTED INT64,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"

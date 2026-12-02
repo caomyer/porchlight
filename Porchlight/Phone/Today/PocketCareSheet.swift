@@ -63,7 +63,7 @@ struct PocketCareSheet: View {
 
     private func form(report: CompanionReport, routine: CareRoutine, editing: CareEntry?) -> some View {
         let day = CareLogDay.forSheet(
-            routine: routine, editing: editing, catchUpDay: request.catchUp?.day, today: report.today, now: report.now,
+            routine: routine, options: store.snapshot.options, editing: editing, catchUpDay: request.catchUp?.day, today: report.today, now: report.now,
             calendar: store.snapshot.calendar, history: store.snapshot.entries(of: routine.id)
         )
         let words = store.snapshot.words(routine)
@@ -107,13 +107,13 @@ struct PocketCareSheet: View {
                     .accessibilityIdentifier("went-\(person.name)")
                 }
             }
-            if routine.tracks(.pee) || routine.tracks(.poo) {
-                group("Business") {
-                    if routine.tracks(.pee) { PhoneChoice(title: "💧 Pee", isOn: fields.pee) { fields.pee.toggle() } }
-                    if routine.tracks(.poo) { PhoneChoice(title: "💩 Poo", isOn: fields.poo) { fields.poo.toggle() } }
-                    PhoneChoice(title: "🤷 Nothing doing", isOn: !fields.pee && !fields.poo) {
-                        fields.pee = false
-                        fields.poo = false
+            if !day.asking.isEmpty {
+                group(CareLogWording.whatHappened) {
+                    ForEach(day.asking) { tick in
+                        PhoneChoice(title: tick.title, isOn: fields.ticked.contains(tick.key)) { fields.toggle(tick) }
+                    }
+                    PhoneChoice(title: CareLogWording.nothing, isOn: fields.ticked.isDisjoint(with: day.asking.map(\.key))) {
+                        fields.tickNothing()
                     }
                 }
             }

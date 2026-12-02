@@ -5,9 +5,58 @@ import Foundation
 struct CareLogFields: Equatable {
     var people: [Person.ID] = []
     var duration = 20
-    var pee = true
-    var poo = true
+    /// What is ticked: Pee, Poo and the household's own options alike.
+    var ticked: Set<CareTick.Key> = [.pee, .poo]
     var vibe: CareVibe = .smooth
+
+    var pee: Bool {
+        get { ticked.contains(.pee) }
+        set { set(.pee, newValue) }
+    }
+
+    var poo: Bool {
+        get { ticked.contains(.poo) }
+        set { set(.poo, newValue) }
+    }
+
+    private mutating func set(_ key: CareTick.Key, _ isOn: Bool) {
+        if isOn { ticked.insert(key) } else { ticked.remove(key) }
+    }
+
+    /// Ticks it, or unticks it when ticked.
+    mutating func toggle(_ tick: CareTick) {
+        set(tick.key, !ticked.contains(tick.key))
+    }
+
+    /// "Nothing": none of what the routine asks happened.
+    mutating func tickNothing() {
+        ticked = []
+    }
+
+    /// How many logs say what a routine's logs usually tick.
+    static let usualSpan = 10
+
+    /// What a new log starts with ticked: each thing the routine asks that most of its
+    /// last ten logs with details ticked. A log from one tap says nothing either way, so
+    /// it doesn't count. Before any log says, Pee and Poo start ticked, as they always
+    /// have, and an option the household added starts unticked.
+    static func usual(_ asking: [CareTick], history: [CareEntry]) -> Set<CareTick.Key> {
+        let detailed = history.filter(\.hasDetails).suffix(usualSpan)
+        var usual = Set<CareTick.Key>()
+        for tick in asking {
+            let said: [Bool]
+            switch tick.key {
+            case .pee: said = detailed.compactMap(\.log.pee)
+            case .poo: said = detailed.compactMap(\.log.poo)
+            case .option: said = detailed.map { $0.ticks.contains { $0.key == tick.key } }
+            }
+            let isBuiltIn = tick.key == .pee || tick.key == .poo
+            let yes = said.filter { $0 }.count
+            // Half and half keeps what a walk has always started with.
+            if said.isEmpty ? isBuiltIn : (isBuiltIn ? yes * 2 >= said.count : yes * 2 > said.count) { usual.insert(tick.key) }
+        }
+        return usual
+    }
     var when: LogTime = .justNow
     var note = ""
 
@@ -40,6 +89,7 @@ struct CareLogFields: Equatable {
     /// lasting about as long as the routine's recent logs.
     static func new(people: [Person.ID], for day: CareLogDay, catchUpSlot: Int?) -> CareLogFields {
         var fields = CareLogFields(people: people)
+        fields.ticked = usual(day.asking, history: day.history)
         if let catchUpSlot {
             fields.when = .at(day.usualTime(catchUpSlot))
         }
@@ -59,8 +109,7 @@ struct CareLogFields: Equatable {
         when = .at(draft.occurredAt)
         duration = draft.durationMinutes ?? duration
         savedDuration = draft.durationMinutes
-        pee = draft.pee ?? false
-        poo = draft.poo ?? false
+        ticked = Set(entry.ticks.map(\.key))
         vibe = draft.vibe ?? vibe
         note = draft.note ?? ""
     }
@@ -84,7 +133,10 @@ struct CareLogFields: Equatable {
             pee: routine.tracks(.pee) ? pee : nil,
             poo: routine.tracks(.poo) ? poo : nil,
             vibe: routine.tracks(.vibe) ? vibe : nil,
-            note: note
+            note: note,
+            options: day.asking.compactMap { tick in
+                if case let .option(id) = tick.key, ticked.contains(tick.key) { id } else { nil }
+            }
         )
     }
 }
@@ -97,6 +149,10 @@ enum CareLogWording {
     }
 
     static let editSubtitle = "Fix who, when or how it went"
+    /// Over the row of things to tick, on any routine.
+    static let whatHappened = "What happened"
+    /// The pill that unticks them all.
+    static let nothing = "🤷 Nothing"
     /// A log that names nobody, in place of who did it.
     static let nobody = "Who? Tap to say"
     static let saveChanges = "Save changes"
@@ -116,13 +172,19 @@ struct CareLogDay {
     /// The day a care sheet works on: the day of the log being fixed, else a missed slot's
     /// day, else today.
     static func forSheet(
-        routine: CareRoutine, editing: CareEntry?, catchUpDay: DayKey?, today: DayKey, now: Date, calendar: Calendar, history: [CareEntry]
+        routine: CareRoutine, options: [CareOption] = [], editing: CareEntry?, catchUpDay: DayKey?, today: DayKey, now: Date, calendar: Calendar, history: [CareEntry]
     ) -> CareLogDay {
         let day = editing.map { DayKey($0.time, calendar: calendar) } ?? catchUpDay ?? today
-        return CareLogDay(routine: routine, day: day, today: today, now: now, calendar: calendar, history: history)
+        // A log being fixed also offers what it ticked that the routine no longer asks for,
+        // so it shows whole and can be unticked.
+        var asking = CareTick.asked(by: routine, options: options)
+        for tick in editing?.ticks ?? [] where !asking.contains(where: { $0.key == tick.key }) { asking.append(tick) }
+        return CareLogDay(routine: routine, asking: asking, day: day, today: today, now: now, calendar: calendar, history: history)
     }
 
     let routine: CareRoutine
+    /// What the sheet offers to tick, in order.
+    var asking: [CareTick] = []
     /// The log's day: the day of the one being fixed, a missed slot's day, or today.
     let day: DayKey
     let today: DayKey

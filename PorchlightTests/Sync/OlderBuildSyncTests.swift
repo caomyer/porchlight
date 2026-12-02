@@ -255,9 +255,12 @@ private final class Phone {
     /// and without them, as a build from before characters has them.
     enum Build {
         case today, beforeHomeCalendar, beforeCalendar, beforeRecipes, beforeDishes, withCharacters, beforeCharacters
+        /// Two more for a routine's options: today's care tables with the option tables,
+        /// and without them, as a build from before options has them.
+        case withOptions, beforeOptions
 
-        /// Today's schema apart from any characters.
-        var isToday: Bool { self == .today || self == .withCharacters || self == .beforeCharacters }
+        /// Today's schema apart from any characters or options.
+        var isToday: Bool { [.today, .withCharacters, .beforeCharacters, .withOptions, .beforeOptions].contains(self) }
     }
 
     /// Each device its own install, so each has its own row in the household.
@@ -277,6 +280,15 @@ private final class Phone {
                     DROP TABLE "companionCharacterImage"; DROP TABLE "companionCharacter";
                     DELETE FROM grdb_migrations WHERE identifier = ?;
                     """, arguments: [AppDatabase.characterMigration])
+            }
+        }
+        if build == .beforeOptions {
+            // Before options: neither of their tables.
+            try await database.writer.write { db in
+                try db.execute(sql: """
+                    DROP TABLE "careLogOption"; DROP TABLE "careOption";
+                    DELETE FROM grdb_migrations WHERE identifier = ?;
+                    """, arguments: [AppDatabase.careOptionMigration])
             }
         }
         if !build.isToday {
@@ -343,6 +355,8 @@ private final class Phone {
                 case .beforeDishes: Self.olderTables
                 case .withCharacters: Self.companionTables + Self.characterTables
                 case .beforeCharacters: Self.companionTables
+                case .withOptions: Self.careTables + Self.careOptionTables
+                case .beforeOptions: Self.careTables
                 }
             }()
         )
@@ -363,6 +377,17 @@ private final class Phone {
             SynchronizedTable(for: SyncMirror.Household.self), SynchronizedTable(for: SyncMirror.Person.self),
             SynchronizedTable(for: SyncMirror.Companion.self), SynchronizedTable(for: SyncMirror.CompanionPhoto.self),
         ]
+    }
+
+    static var careTables: [any SynchronizableTable] {
+        companionTables + [
+            SynchronizedTable(for: SyncMirror.CareRoutine.self), SynchronizedTable(for: SyncMirror.CareLog.self),
+            SynchronizedTable(for: SyncMirror.CareLogPerson.self),
+        ]
+    }
+
+    static var careOptionTables: [any SynchronizableTable] {
+        [SynchronizedTable(for: SyncMirror.CareOption.self), SynchronizedTable(for: SyncMirror.CareLogOption.self)]
     }
 
     static var characterTables: [any SynchronizableTable] {
@@ -934,6 +959,54 @@ struct EventForSyncTests {
         try await older.engine.fetchChanges()
         let looks = try await older.database.writer.read { db in try AppDatabase.characterLooks(db, householdId: household.id) }
         #expect(looks[companionId]?.shown == .sticker, "updated, it shows the sticker")
+    }
+
+    @Test("A build from before options shows the walk as it always did, keeps what was ticked when it edits the walk, and shows the option on updating")
+    func olderBuildAndOptions() async throws {
+        // The stand-in for iCloud names its records with the uuid dependency.
+        try await withDependencies { $0.uuid = .incrementing } operation: { try await olderBuildAndOptionsBody() }
+    }
+
+    private func olderBuildAndOptionsBody() async throws {
+        let cloud = Cloud()
+        let mia = try await Phone(cloud, build: .withOptions)
+        let household = try mia.database.createHousehold(name: "The Lake House", people: [PersonDraft(name: "Mia", color: .coral)])
+        let me = try #require(try mia.database.snapshot().people.first).id
+        var yoyo = CompanionDraft.new(species: .dog)
+        yoyo.name = "Yo-Yo"
+        yoyo.routines[0].ticks.append(try CareOptionRules.adding(emoji: "🩹", name: "Limping", to: yoyo.routines[0].ticks))
+        _ = try mia.database.saveCompanion(yoyo, householdId: household.id)
+        var snapshot = try await mia.database.writer.read(CompanionSnapshot.fetch)
+        let walk = try #require(snapshot.routines.first { $0.kind == .walk })
+        let limping = try #require(snapshot.options(of: walk.id).first)
+        let log = try mia.database.logCare(routineId: walk.id, CareLogDraft(
+            people: [me], occurredAt: .now.addingTimeInterval(-600), durationMinutes: 25, pee: true, poo: false, vibe: .smooth,
+            note: nil, options: [limping.id]
+        ))
+        try await mia.engine.sendChanges()
+
+        var older = try await Phone(cloud, build: .beforeOptions)
+        try await older.engine.fetchChanges()
+        #expect(try older.hasTable("careOption") == false)
+        for type in ["careOption", "careLogOption"] {
+            #expect(try older.waiting(recordType: type) == 1, "\(type) waits in the engine's metadata")
+        }
+        #expect(try older.count("SELECT COUNT(*) FROM careLog WHERE pee = 1 AND poo = 0") == 1, "the walk, with its pee and no poo, as before")
+        #expect(try older.string("SELECT trackedFields FROM careRoutine WHERE id = ?", walk.id)?.contains("pee") == true, "and the routine still asks for them")
+
+        // The older build fixes the walk's note: what it never knew stays in iCloud.
+        try older.write("UPDATE careLog SET note = 'muddy' WHERE id = ?", log.id)
+        try await older.engine.sendChanges()
+        #expect(cloud.records(type: "careLogOption").count == 1, "iCloud keeps what was ticked")
+        #expect(cloud.records(type: "careOption").count == 1)
+
+        older = try await older.updated(to: .withOptions)
+        try await older.engine.fetchChanges()
+        snapshot = try await older.database.writer.read(CompanionSnapshot.fetch)
+        let entry = try #require(snapshot.entries.first { $0.id == log.id })
+        #expect(entry.ticks.map(\.title) == ["💧 Pee", "🩹 Limping"], "updated, the walk says all it ticked")
+        #expect(entry.log.note == "muddy")
+        #expect(snapshot.asked(by: walk).map(\.name) == ["Pee", "Poo", "Limping"])
     }
 
     @Test("A Busy only event's record re-keys without a title, and nothing unmatched is deleted")

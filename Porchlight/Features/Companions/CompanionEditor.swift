@@ -92,7 +92,7 @@ struct CompanionOnboardingEditor: View {
             if draft.companionId == nil {
                 // Keep routine ids in sync so later saves update rather than duplicate.
                 draft.companionId = id
-                draft.routines = store.snapshot.routines(of: id).map(CareRoutineDraft.init)
+                draft.routines = store.snapshot.routines(of: id).map { CareRoutineDraft($0, options: store.snapshot.options) }
             }
         }
     }
@@ -697,7 +697,7 @@ private struct RoutineRow: View {
     }
 
     private var tags: [String] {
-        var tags = CareField.allCases.filter(routine.trackedFields.contains).map(\.label)
+        var tags = [CareField.duration, .vibe].filter(routine.trackedFields.contains).map(\.label) + routine.ticks.map(\.title)
         if routine.stars > 0 {
             let noun = CareWords(kind: routine.kind, title: routine.title, species: species).noun
             tags.append(routine.stars == 1 ? "⭐ 1 per \(noun)" : "⭐ \(routine.stars) each")
@@ -778,6 +778,12 @@ private struct RoutineEditorSheet: View {
     @State private var error: String?
     @State private var isShown = false
     @State private var confirmDelete = false
+    /// The option being typed, while "Add your own" is open.
+    @State private var isAddingOption = false
+    @State private var newOptionEmoji = ""
+    @State private var newOptionName = ""
+    @State private var optionError: String?
+    @FocusState private var optionNameFocused: Bool
 
     /// A phone: the editor is a system sheet of its own, in one column.
     private var isNarrow: Bool { sizeClass == .compact }
@@ -855,7 +861,7 @@ private struct RoutineEditorSheet: View {
                     VStack(alignment: .leading, spacing: 0) {
                         label("Log details")
                         FlowLayout(spacing: 6) {
-                            ForEach(CareField.allCases, id: \.self) { field in
+                            ForEach([CareField.duration, .vibe], id: \.self) { field in
                                 ChoicePill(title: field.label, isSelected: draft.trackedFields.contains(field)) {
                                     if let index = draft.trackedFields.firstIndex(of: field) {
                                         draft.trackedFields.remove(at: index)
@@ -865,6 +871,8 @@ private struct RoutineEditorSheet: View {
                                 }
                             }
                         }
+                        label("Options to tick on a log")
+                        options
                         label("Stars each time")
                         stepper(value: $draft.stars, range: 0...CareRules.maxStars) { "⭐ \($0)" }
                         label("Flag as due")
@@ -900,6 +908,118 @@ private struct RoutineEditorSheet: View {
 
     private func label(_ text: String) -> some View {
         SectionLabel(text).padding(.top, 16).padding(.bottom, 8)
+    }
+
+    /// What a log can tick: each option with a way to take it off, then "Add your own",
+    /// which opens two fields in its place, an emoji and a name.
+    @ViewBuilder
+    private var options: some View {
+        let ticks = draft.ticks
+        VStack(alignment: .leading, spacing: 8) {
+            FlowLayout(spacing: 6) {
+                ForEach(ticks) { option in
+                    HStack(spacing: 6) {
+                        Text(option.title).font(.body(14.5, weight: 700))
+                        Button {
+                            draft.ticks.removeAll { $0.id == option.id }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .heavy))
+                                .foregroundStyle(Theme.muted)
+                                .frame(width: 22, height: 22)
+                                .background(Theme.surface, in: Circle())
+                                .contentShape(Rectangle().inset(by: -8))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(option.name)")
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, 7)
+                    .padding(.vertical, 6)
+                    .background(Theme.surface2, in: Capsule())
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("option-\(option.name)")
+                }
+                if !isAddingOption && ticks.count < CareOptionRules.limit {
+                    Button {
+                        optionError = nil
+                        isAddingOption = true
+                        optionNameFocused = true
+                    } label: {
+                        Label("Add your own", systemImage: "plus")
+                            .font(.body(14.5, weight: 700))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .overlay(Capsule().strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("add-option")
+                }
+            }
+            if isAddingOption {
+                HStack(spacing: 8) {
+                    TextField("🙂", text: $newOptionEmoji)
+                        .font(.system(size: 20))
+                        .multilineTextAlignment(.center)
+                        .fieldStyle()
+                        .frame(width: 64)
+                        .accessibilityLabel("Emoji")
+                        .accessibilityIdentifier("option-emoji")
+                    TextField("e.g. Limping", text: $newOptionName)
+                        .font(.body(16, weight: 700))
+                        .textInputAutocapitalization(.sentences)
+                        .submitLabel(.done)
+                        .focused($optionNameFocused)
+                        .onSubmit(addOption)
+                        .fieldStyle()
+                        .accessibilityLabel("Option name")
+                        .accessibilityIdentifier("option-name")
+                }
+                HStack(spacing: 8) {
+                    Button("Add", action: addOption)
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityIdentifier("option-add")
+                    Button("Cancel") {
+                        isAddingOption = false
+                        optionError = nil
+                    }
+                    .font(.body(14.5, weight: 700))
+                    .foregroundStyle(Theme.muted)
+                    .frame(minHeight: 44)
+                }
+            }
+            if let optionError {
+                Text(optionError)
+                    .font(.body(13, weight: 600))
+                    .foregroundStyle(Theme.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("option-error")
+            } else if ticks.count >= CareOptionRules.limit {
+                Text(CareOptionRules.Problem.full.userMessage)
+                    .font(.body(13, weight: 600))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if ticks.isEmpty && !isAddingOption {
+                Text("Things that can happen, to tick when logging: an emoji and a name each.")
+                    .font(.body(13, weight: 600))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func addOption() {
+        do {
+            draft.ticks.append(try CareOptionRules.adding(emoji: newOptionEmoji, name: newOptionName, to: draft.ticks))
+            newOptionEmoji = ""
+            newOptionName = ""
+            optionError = nil
+            isAddingOption = false
+        } catch {
+            optionError = error.userMessage
+        }
     }
 
     private func choose(_ kind: CareKind) {

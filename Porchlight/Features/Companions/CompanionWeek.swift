@@ -4,7 +4,12 @@ import Foundation
 /// standings and milestones. The wall's page shows the primary routine's; the phone's
 /// shows any routine's, one at a time. Pure and covered by CompanionWeekTests.
 struct RoutineWeek: Identifiable {
+    /// How many of what a routine asks the week's tile counts, so it stays one line.
+    static let tickTileLimit = 3
+
     var routine: CareRoutine
+    /// What the routine's logs can tick now: Pee, Poo and the household's own options.
+    var asked: [CareTick] = []
     /// The routine's slots for each day of the week, oldest day first.
     var trail: [[CareSlot]]
     var stats: CareLogic.WeekStats
@@ -56,6 +61,7 @@ struct RoutineWeek: Identifiable {
             }
         return RoutineWeek(
             routine: routine,
+            asked: snapshot.asked(by: routine),
             trail: trail,
             stats: CareLogic.weekStats(for: routine, entries: entries, days: weekDays, now: now, calendar: calendar, since: added),
             streak: CareLogic.streak(for: routine, entries: entries, now: now, calendar: calendar, since: added),
@@ -104,7 +110,7 @@ struct RoutineWeek: Identifiable {
     }
 
     /// The four numbers under the mood: the streak, the average length (or the count),
-    /// slots on time, and the business log (or the stars).
+    /// slots on time, and what the logs ticked (or the stars).
     func tiles(calendar: Calendar) -> [Tile] {
         let cadence = routine.isDaily ? "\(routine.slotsPerDay)×/day" : routine.cadenceText(calendar: calendar)
         // The streak is today's on any week: on an earlier one it says so, short enough
@@ -118,9 +124,12 @@ struct RoutineWeek: Identifiable {
         }
         // Nothing owed yet (a companion added today) is no score at all, not a failing one.
         tiles.append(Tile(value: stats.slotsSoFar == 0 ? "-" : "\(stats.slotsOnTime)/\(stats.slotsSoFar)", unit: nil, label: "slots on time"))
-        if routine.tracks(.pee) || routine.tracks(.poo) {
-            let business = [routine.tracks(.pee) ? "💧\(stats.pee)" : nil, routine.tracks(.poo) ? "💩\(stats.poo)" : nil]
-            tiles.append(Tile(value: business.compactMap { $0 }.joined(separator: " "), unit: nil, label: "business log"))
+        if !asked.isEmpty {
+            // The first three the routine asks, so the tile stays one line: "💧3 💩2 🩹1".
+            let counts = asked.prefix(RoutineWeek.tickTileLimit).map { "\($0.emoji)\(stats.ticked[$0.key] ?? 0)" }
+            // A walk that asks only Pee and Poo keeps the name its tile has always had.
+            let onlyBuiltIn = asked.allSatisfy { $0.key == .pee || $0.key == .poo }
+            tiles.append(Tile(value: counts.joined(separator: " "), unit: nil, label: onlyBuiltIn ? "business log" : "what happened"))
         } else {
             tiles.append(Tile(value: "⭐\(stats.stars)", unit: nil, label: "stars \(week)"))
         }

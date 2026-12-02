@@ -1,0 +1,374 @@
+<title>Porchlight Log Details</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700;9..40,800&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+/* Layout: one column. What a log asks today, then one live workbench where a routine's options (left) redraw the log sheet (right) and every place they show (below), then what changes and what does not, rules, decisions and build notes. Single light look, matching the app. */
+:root {
+  --paper: #F5EFE4;
+  --surface: #FFFCF6;
+  --surface2: #F0E8DA;
+  --ink: #2A2420;
+  --muted: #867A6E;
+  --line: #E6DCCB;
+  --accent: #D9653B;
+  --good: #4F9A6B;
+  --warn: #B4532A;
+  --blue: #4C7BB0; --coral: #DD6E52;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+.page { max-width: 1000px; margin: 0 auto; display: grid; gap: 52px; }
+.prose { max-width: 66ch; display: grid; gap: 12px; }
+h1 { font: 600 clamp(32px, 5vw, 46px)/1.08 var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font: 600 26px/1.15 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 800 15px/1.3 var(--body); margin: 0; }
+p { margin: 0; }
+section { display: grid; gap: 18px; min-width: 0; }
+.eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+button, input, select { font-family: var(--body); color: var(--ink); }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.fixed { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 4px; }
+.fixed b { font-size: 16px; }
+.fixed span { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 9px 16px; font: 800 14px/1 var(--body); }
+.tabs button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 800px) { .bench { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 20px; display: grid; gap: 14px; min-width: 0; box-shadow: 0 16px 40px rgba(60,40,20,.07); }
+.panel > .cap { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.panel .title { font: 600 23px/1.15 var(--display); }
+.lab { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+.rows { background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.drow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; min-height: 54px; }
+.drow + .drow { border-top: 1px solid var(--line); }
+.drow .e { width: 34px; height: 34px; border-radius: 10px; background: var(--surface2); display: grid; place-items: center; font-size: 17px; }
+.drow b { display: block; font-size: 15px; line-height: 1.25; }
+.drow span { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.drow .acts { display: flex; gap: 4px; }
+.mini { border: 0; background: var(--surface2); border-radius: 999px; min-width: 32px; height: 32px; padding: 0 10px; font: 800 13px/1 var(--body); }
+.mini:disabled { opacity: .35; cursor: default; }
+.mini.stop { color: var(--warn); }
+.empty { padding: 14px; font-size: 14px; color: var(--muted); font-weight: 600; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1.5px dashed #CDBFA8; background: transparent; border-radius: 999px; padding: 8px 13px; font: 700 14px/1.1 var(--body); }
+.chip:disabled { opacity: .4; cursor: default; }
+.pill { border: 0; background: var(--surface2); border-radius: 999px; padding: 10px 15px; font: 700 14.5px/1.15 var(--body); white-space: nowrap; }
+.pill[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+.maker { border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 12px; background: #fff; }
+.maker .line { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
+.maker input { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font: 700 15px/1.2 var(--body); background: var(--surface); min-width: 0; width: 100%; }
+.seg { display: inline-flex; background: var(--surface2); border-radius: 999px; padding: 3px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 8px 13px; border-radius: 999px; font: 800 13px/1 var(--body); color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.btn { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 10px 16px; font: 800 14px/1 var(--body); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; }
+.foot { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.sheet { background: #fff; border: 1px solid var(--line); border-radius: 26px; padding: 18px 16px; display: grid; gap: 14px; margin: 0 auto; width: 100%; max-width: 390px; transition: max-width .2s; }
+.sheet.wall { max-width: 640px; padding: 24px 26px; }
+.sheet .who { display: flex; gap: 8px; flex-wrap: wrap; }
+.person { display: inline-flex; align-items: center; gap: 7px; background: var(--surface2); border-radius: 999px; padding: 5px 13px 5px 5px; font: 700 14px/1 var(--body); border: 0; }
+.person[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.person i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; }
+.time { display: inline-flex; align-items: baseline; gap: 6px; box-shadow: inset 0 0 0 1.5px var(--line); border-radius: 999px; padding: 7px 14px 8px; }
+.time b { font: 600 19px/1 var(--display); }
+.time span { font: 700 12px/1 var(--body); color: var(--muted); }
+.note { border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 13px; color: var(--muted); font-weight: 600; font-size: 14.5px; }
+.save { border: 0; background: var(--accent); color: #fff; border-radius: 999px; padding: 14px; font: 800 16px/1 var(--body); }
+
+.shows { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.show { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.show .where { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.show .big { font: 600 19px/1.25 var(--display); overflow-wrap: anywhere; }
+.show .small { font-size: 13.5px; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.tile { background: var(--surface2); border-radius: 12px; padding: 9px 11px; }
+.tile b { display: block; font: 600 18px/1.2 var(--display); }
+.tile span { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 28px; }
+.rule { display: grid; gap: 4px; border-top: 2px solid var(--ink); padding-top: 10px; }
+.rule p { font-size: 14.5px; color: #4a4038; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 660px; font-size: 14.5px; }
+th { text-align: left; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 12px 8px 0; border-bottom: 2px solid var(--ink); }
+td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td:first-child { font-weight: 800; width: 22%; }
+.rec { display: inline-block; background: var(--ink); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 2px 8px; margin-right: 6px; letter-spacing: .04em; }
+.same { color: var(--good); font-weight: 800; }
+.chg { color: var(--warn); font-weight: 800; }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+li { font-size: 14.5px; }
+code { font: 13px ui-monospace, "SF Mono", Menlo, monospace; background: var(--surface2); border-radius: 6px; padding: 1px 6px; }
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+</style>
+
+<div class="page">
+  <header class="prose">
+    <div class="eyebrow">Porchlight · proposal for approval · second draft · nothing built</div>
+    <h1>Options a household adds to a log</h1>
+    <p>The first draft had three kinds of detail and was too much. This one has a single idea: a routine has a short list of <b>options</b>, each an emoji and a name, and a log ticks the ones that happened. Pee and Poo are the two options a dog's walk starts with. A household adds its own, per routine, and that means any care routine of any companion: a pet, a plant, or anything else it looks after. Yo-Yo and Fern below are only the examples.</p>
+  </header>
+
+  <section>
+    <div class="eyebrow">What a log asks today</div>
+    <div class="today">
+      <div class="fixed"><b>💧 Pee · 💩 Poo · 🤷 Nothing doing</b><span>The part you mean: tick what happened. Only these two exist, and only walks start with them.</span></div>
+      <div class="fixed"><b>⏱ Duration</b><span>How long a walk took. Stays exactly as it is.</span></div>
+      <div class="fixed"><b>😎 Vibe</b><span>Smooth, Squirrel chaos, Soggy, Made a friend. Stays exactly as it is.</span></div>
+    </div>
+    <p class="prose">You're right that the heart of it is "pee, poo or nothing". Two more things sit beside it on a walk, duration and vibe, and this proposal leaves both alone. Only the tick row becomes something a household can add to, on any routine: dinner, medicine, the litter box, a plant's watering.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Try it · add an option on the left, and everything else redraws</div>
+    <h2>One list of options per routine</h2>
+    <div class="tabs" role="tablist" aria-label="Routine" id="routineTabs"></div>
+    <div class="bench">
+      <div class="panel">
+        <div class="cap">1 · The routine's editor</div>
+        <div class="title" id="edTitle"></div>
+        <div class="lab">Options to tick on a log</div>
+        <div class="rows" id="rows"></div>
+        <div class="chips" id="starters"></div>
+        <div class="maker" id="maker" hidden>
+          <div class="line">
+            <input id="mkEmoji" aria-label="Emoji" value="🩹" maxlength="4">
+            <input id="mkName" aria-label="Name" placeholder="Name, for example Limping" maxlength="20">
+          </div>
+          <div class="foot"><span class="hint" id="mkHint">An emoji and a name. That is all an option is.</span><span><button class="btn" id="mkCancel">Cancel</button> <button class="btn pri" id="mkAdd">Add</button></span></div>
+        </div>
+        <p class="hint" id="capHint"></p>
+      </div>
+
+      <div class="panel">
+        <div class="foot">
+          <div class="cap">2 · The log sheet</div>
+          <div class="seg" id="device" role="group" aria-label="Device"><button data-d="phone" aria-pressed="true">Phone</button><button data-d="wall" aria-pressed="false">Wall</button></div>
+        </div>
+        <div class="sheet" id="sheet"></div>
+        <p class="hint">The same row of pills the walk has today, with whatever this routine lists. "Nothing" clears them all, as "Nothing doing" does now.</p>
+      </div>
+    </div>
+
+    <div class="cap eyebrow">3 · Where it shows afterwards</div>
+    <div class="shows">
+      <div class="show"><div class="where">Today card, the done slot</div><div class="big" id="outTile"></div><div class="small">The time, then each ticked option's emoji.</div></div>
+      <div class="show"><div class="where">Diary row, wall and phone</div><div class="big" id="outDiary"></div><div class="small">Who, then the same emoji. The note or caption follows, as today.</div></div>
+      <div class="show"><div class="where">Calendar timeline</div><div class="big" id="outLine"></div><div class="small" id="outLineSub"></div></div>
+      <div class="show"><div class="where">The week's tile</div><div class="tiles" id="outTiles"></div><div class="small">How many times each option was ticked this week. Sample numbers.</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">What changes and what does not</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Place</th><th>Today</th><th>With this proposal</th></tr></thead>
+        <tbody>
+          <tr><td>Routine editor</td><td>Four pills: duration, pee, poo, vibe.</td><td><span class="chg">Changes.</span> Duration and vibe stay as two switches. Pee and poo become the first two rows of an options list, with "Add your own".</td></tr>
+          <tr><td>Log sheet, wall and phone</td><td>"Business": Pee, Poo, Nothing doing.</td><td><span class="chg">Changes.</span> The same row, showing this routine's options. Its heading is "What happened".</td></tr>
+          <tr><td>Today card, diary, timeline</td><td>"8:12 · 25 min · 💧💩".</td><td><span class="chg">Same shape.</span> The emoji of whatever was ticked.</td></tr>
+          <tr><td>Week tile</td><td>"business log 💧3 💩2" on walks.</td><td><span class="chg">Same shape</span>, for any routine that has options.</td></tr>
+          <tr><td>Duration, vibe, the note</td><td>As built.</td><td><span class="same">Untouched.</span> So are the squirrel count, the milestones and the captions.</td></tr>
+          <tr><td>One tap, widgets, Siri, reminders</td><td>Log with nothing ticked.</td><td><span class="same">Same.</span> Options are added after, through "More…".</td></tr>
+          <tr><td>Moods, characters, Glow stars</td><td>Never read details.</td><td><span class="same">Same.</span></td></tr>
+          <tr><td>A walk someone logs tomorrow</td><td>Pee and Poo, ticked to start.</td><td><span class="same">Looks and behaves the same.</span> Nothing changes for a household that adds nothing.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">What keeps it simple</div>
+    <div class="rules">
+      <div class="rule"><h3>An option is an emoji and a name</h3><p>No kinds, no units, no choices inside choices. It is ticked or it is not. The app suggests none: a household types its own.</p></div>
+      <div class="rule"><h3>Options belong to a routine, any routine</h3><p>Every care routine can have them, whatever it is for: a dog's walk, a cat's litter, a plant's watering, or one a household made up. Each has its own list; there is no household-wide list to manage.</p></div>
+      <div class="rule"><h3>Six at most</h3><p>Enough for one routine, and few enough that the row stays a glance and not a form. The seventh is refused with the reason.</p></div>
+      <div class="rule"><h3>History is never rewritten</h3><p>The ✕ takes an option off new logs. Old logs keep showing it. Renaming one renames it everywhere.</p></div>
+      <div class="rule"><h3>The emoji is the record</h3><p>Rows and tiles show the emoji, so a household should pick ones it can tell apart. The name shows in the sheet and the editor.</p></div>
+      <div class="rule"><h3>Anything else is the note</h3><p>How much she ate, what the vet said: free text, as now. If one of those keeps coming up, that is the signal to design it, later.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Decisions for you</div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Decision</th><th>Recommendation</th><th>The alternative</th></tr></thead>
+        <tbody>
+          <tr><td>What a new log starts with</td><td><span class="rec">PICK</span>An option starts ticked if it was ticked on most of this routine's last ten logs. Pee and Poo keep starting ticked; a rare one like Limping starts unticked.</td><td>Everything starts unticked. Simpler to explain, but every walk then needs two more taps than today.</td></tr>
+          <tr><td>Vibe</td><td><span class="rec">PICK</span>Leave it as it is. Its four values drive the captions and milestones.</td><td>Fold it into options. One less concept, and the squirrel jokes go.</td></tr>
+          <tr><td>The row's heading</td><td><span class="rec">PICK</span>"What happened", on every routine.</td><td>Keep "Business" on walks only. Charming, and one more special case.</td></tr>
+          <tr><td>Removing</td><td><span class="rec">PICK</span>The ✕ takes an option off new logs and keeps it on old ones.</td><td>Also offer "Delete and its history", which cannot be undone and syncs to everyone.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Build notes</div>
+    <ul>
+      <li>Data: one new table of options per routine (emoji, name, order, stopped) and one of ticks (a log, an option). A tick per row, so two devices ticking different options on the same log both keep theirs.</li>
+      <li>Migration: every routine that asks for pee or poo today gets those two as its first options, and each existing log's pee and poo become ticks. Nothing a household sees changes on the day it updates.</li>
+      <li>Older builds: for one release the app also keeps writing the old pee and poo columns, so a phone that has not updated still shows walks correctly. Options a household invents do not show on an old build until it updates.</li>
+      <li>Your step: the two new record types must be deployed to CloudKit Production before the build ships. That is your click in the Console; I prepare the schema file.</li>
+      <li>Code: one pill row shared by the wall's and the phone's sheets, and one formatter behind the Today card, diary rows, timeline and week tile, replacing the pee and poo special cases. Duration and vibe code is not touched.</li>
+      <li>Tests: the editor at six options, both sheets (the wall's with the keyboard up while naming an option), the formatter, migration from a database with walks logged, and sync against an older build's view of the data.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  var MAX = 6;
+  var routines = {
+    walk: { title: "Yo-Yo's Walk", verb: 'walked', lead: '25 min', count: 13,
+      options: [{ e: '💧', n: 'Pee', on: true, wk: 11 }, { e: '💩', n: 'Poo', on: true, wk: 9 }],
+      starters: [['🩹', 'Limping'], ['🤮', 'Threw up'], ['🐕', 'Met a dog']] },
+    dinner: { title: "Yo-Yo's Dinner", verb: 'fed', lead: '', count: 14,
+      options: [],
+      starters: [['😋', 'Ate it all'], ['🙅', 'Left some'], ['🦴', 'Got a treat']] },
+    meds: { title: "Yo-Yo's Meds", verb: 'gave meds to', lead: '', count: 7,
+      options: [],
+      starters: [['🍗', 'With food'], ['🙊', 'Spat it out']] },
+    fern: { title: "Fern's Watering", who: 'Fern', verb: 'watered', lead: '', count: 3,
+      options: [],
+      starters: [['🍂', 'Dropped leaves'], ['🌱', 'New growth'], ['🔄', 'Turned the pot']] }
+  };
+  var order = ['walk', 'dinner', 'meds', 'fern'], current = 'walk', device = 'phone';
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'on') Object.keys(attrs.on).forEach(function (ev) { n.addEventListener(ev, attrs.on[ev]); });
+      else if (attrs[k] !== null && attrs[k] !== false) n.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function $(id) { return document.getElementById(id); }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function has(r, name) { return r.options.some(function (o) { return o.n.toLowerCase() === name.toLowerCase(); }); }
+  function add(r, e, n) { r.options.push({ e: e, n: n, on: false, wk: Math.max(1, Math.round(r.count / 3)) }); }
+
+  function drawTabs() {
+    var t = $('routineTabs'); clear(t);
+    order.forEach(function (k) {
+      t.appendChild(el('button', { role: 'tab', 'aria-selected': String(k === current), text: routines[k].title, on: { click: function () { current = k; $('maker').hidden = true; draw(); } } }));
+    });
+  }
+
+  function drawEditor() {
+    var r = routines[current];
+    $('edTitle').textContent = r.title;
+    var rows = $('rows'); clear(rows);
+    if (!r.options.length) rows.appendChild(el('div', { class: 'empty', text: 'None yet. A log records who and when, and a note.' }));
+    r.options.forEach(function (o, i) {
+      rows.appendChild(el('div', { class: 'drow' }, [
+        el('div', { class: 'e', text: o.e }),
+        el('div', {}, [el('b', { text: o.n })]),
+        el('div', { class: 'acts' }, [
+          el('button', { class: 'mini', 'aria-label': 'Move ' + o.n + ' up', disabled: i === 0, text: '↑', on: { click: function () { r.options.splice(i - 1, 0, r.options.splice(i, 1)[0]); draw(); } } }),
+          el('button', { class: 'mini stop', 'aria-label': 'Remove ' + o.n, title: 'Remove ' + o.n, text: '✕', on: { click: function () { r.options.splice(i, 1); draw(); } } })
+        ])
+      ]));
+    });
+    var full = r.options.length >= MAX;
+    var st = $('starters'); clear(st);
+    st.appendChild(el('button', { class: 'chip', disabled: full, text: '＋ Add your own', on: { click: function () { $('maker').hidden = false; $('mkHint').textContent = 'An emoji and a name. That is all an option is.'; $('mkName').focus(); } } }));
+    $('capHint').textContent = full ? 'Six is the most a routine lists, so the row stays a glance.' : r.options.length + ' of ' + MAX + ' used. An option you remove stays on the logs that have it.';
+  }
+
+  function drawSheet() {
+    var r = routines[current], s = $('sheet'); clear(s);
+    s.className = 'sheet' + (device === 'wall' ? ' wall' : '');
+    s.appendChild(el('div', { style: 'font:600 22px/1.15 var(--display)', text: 'Who ' + r.verb + ' ' + (r.who || 'Yo-Yo') + '?' }));
+    s.appendChild(el('div', { class: 'who' }, [
+      el('button', { class: 'person', 'aria-pressed': 'true' }, [el('i', { style: 'background:var(--coral)', text: 'M' }), 'Mia']),
+      el('button', { class: 'person', 'aria-pressed': 'false' }, [el('i', { style: 'background:var(--blue)', text: 'J' }), 'James'])
+    ]));
+    s.appendChild(el('div', {}, [el('span', { class: 'time' }, [el('b', { text: '8:12' }), el('span', { text: 'AM · today' })])]));
+    if (current === 'walk') {
+      s.appendChild(el('div', { class: 'lab', text: 'How long' }));
+      s.appendChild(el('div', { class: 'chips' }, ['10 min', '20 min', '25 min', '30 min', '45 min'].map(function (d) { return el('button', { class: 'pill', 'aria-pressed': String(d === '25 min'), text: d }); })));
+    }
+    if (r.options.length) {
+      s.appendChild(el('div', { class: 'lab', text: 'What happened' }));
+      var row = el('div', { class: 'chips' });
+      r.options.forEach(function (o) {
+        row.appendChild(el('button', { class: 'pill', 'aria-pressed': String(o.on), text: o.e + ' ' + o.n, on: { click: function () { o.on = !o.on; drawSheet(); drawOutputs(); } } }));
+      });
+      var none = r.options.every(function (o) { return !o.on; });
+      row.appendChild(el('button', { class: 'pill', 'aria-pressed': String(none), text: '🤷 Nothing', on: { click: function () { r.options.forEach(function (o) { o.on = false; }); drawSheet(); drawOutputs(); } } }));
+      s.appendChild(row);
+    }
+    if (current === 'walk') {
+      s.appendChild(el('div', { class: 'lab', text: 'Vibe' }));
+      s.appendChild(el('div', { class: 'chips' }, ['😎 Smooth', '🐿️ Squirrel chaos', '🌧️ Soggy', '🐕 Made a friend'].map(function (v, i) { return el('button', { class: 'pill', 'aria-pressed': String(i === 0), text: v }); })));
+    }
+    s.appendChild(el('div', { class: 'note', text: 'A note for the diary' }));
+    s.appendChild(el('button', { class: 'save', text: 'Log · +2 stars' }));
+  }
+
+  function drawOutputs() {
+    var r = routines[current];
+    var marks = r.options.filter(function (o) { return o.on; }).map(function (o) { return o.e; });
+    var lead = r.lead ? [r.lead] : [];
+    $('outTile').textContent = ['8:12'].concat(lead, marks.length ? [marks.join('')] : []).join(' · ');
+    $('outDiary').textContent = ['Mia'].concat(lead).join(' · ') + (marks.length ? '  ' + marks.join(' ') : '');
+    $('outLine').textContent = 'Mia ' + r.verb + ' ' + (r.who || 'Yo-Yo') + (r.lead ? ' · ' + r.lead : '');
+    $('outLineSub').textContent = marks.length ? marks.join('') + ' · then the note or caption' : 'Then the note or caption';
+    var tiles = $('outTiles'); clear(tiles);
+    if (!r.options.length) {
+      tiles.appendChild(el('div', { class: 'tile' }, [el('b', { text: '⭐ ' + r.count * 2 }), el('span', { text: 'stars this week, as today' })]));
+    } else {
+      tiles.appendChild(el('div', { class: 'tile' }, [el('b', { text: r.options.map(function (o) { return o.e + o.wk; }).join(' ') }), el('span', { text: 'this week, of ' + r.count + ' logs' })]));
+    }
+  }
+
+  function draw() { drawTabs(); drawEditor(); drawSheet(); drawOutputs(); }
+
+  $('mkAdd').addEventListener('click', function () {
+    var r = routines[current], name = $('mkName').value.trim(), emoji = $('mkEmoji').value.trim();
+    if (!name) { $('mkHint').textContent = 'Give it a name first.'; $('mkName').focus(); return; }
+    if (!emoji) { $('mkHint').textContent = 'Give it an emoji: it is what the diary shows.'; $('mkEmoji').focus(); return; }
+    if (has(r, name)) { $('mkHint').textContent = 'This routine already has ' + name + '.'; $('mkName').focus(); return; }
+    if (r.options.length >= MAX) return;
+    add(r, emoji, name);
+    $('mkName').value = '';
+    $('maker').hidden = true;
+    draw();
+  });
+  $('mkCancel').addEventListener('click', function () { $('maker').hidden = true; });
+  $('device').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    device = b.dataset.d;
+    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    drawSheet();
+  });
+
+  draw();
+})();
+</script>

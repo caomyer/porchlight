@@ -55,7 +55,7 @@ enum CompanionTimeline {
         var title = CareWords(routine, species: companion.species).sentence(who: who, name: companion.name)
         if let minutes = entry.log.durationMinutes { title += " · \(minutes) min" }
         let story = entry.log.note.map { "\"\($0)\"" } ?? caption
-        let subtitle = [CareText.business(entry.log, spaced: true), story].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+        let subtitle = [CareText.ticked(entry, spaced: true), story].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
         return TimelineItem(
             id: "care-log-\(entry.id)",
             kind: .log,

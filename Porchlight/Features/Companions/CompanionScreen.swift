@@ -263,8 +263,8 @@ private struct DiaryCard: View {
         if let minutes = entry.log.durationMinutes {
             head = head + Text(" · \(minutes) min").font(.body(13.5))
         }
-        let business = CareText.business(entry.log, spaced: true)
-        if !business.isEmpty { head = head + Text("  \(business)").font(.body(12)) }
+        let ticked = CareText.ticked(entry, spaced: true)
+        if !ticked.isEmpty { head = head + Text("  \(ticked)").font(.body(12)) }
         let story = entry.log.note ?? item.caption
         return Button { openCareLog?(.edit(entry, companionId: report.id)) } label: {
             diaryRow(entry, head: head, story: story)

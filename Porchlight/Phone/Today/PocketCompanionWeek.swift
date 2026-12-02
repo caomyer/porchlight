@@ -225,8 +225,8 @@ struct PocketCompanionWeek: View {
         let nobody = snapshot.namesNobody(entry)
         var head = nobody ? CareLogWording.nobody : CaptionEngine.whoText(entry.people, names: snapshot.names)
         if let minutes = entry.log.durationMinutes { head += " · \(minutes) min" }
-        let business = CareText.business(entry.log, spaced: true)
-        if !business.isEmpty { head += "  \(business)" }
+        let ticked = CareText.ticked(entry, spaced: true)
+        if !ticked.isEmpty { head += "  \(ticked)" }
         return Button { careSheet = .edit(entry, companionId: report.id) } label: {
             HStack(alignment: .top, spacing: 10) {
                 CarerAvatar(carers: Carers(entry.people, snapshot: snapshot), size: 24)
