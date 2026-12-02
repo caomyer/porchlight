@@ -32,11 +32,9 @@ final class CompanionEditorTests: XCTestCase, PhoneTestHelpers {
         // The name field takes typing, so touches reach the sheet.
         let name = app.textFields["e.g. Biscuit"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap()
-        name.typeText("!\n")
-        // Wait for the field to show it; a busy simulator updates the value late.
-        let typed = expectation(for: NSPredicate(format: "value ENDSWITH '!'"), evaluatedWith: name)
-        wait(for: [typed], timeout: 5)
+        // Key by key and checked: on a busy simulator a fast typeText drops keys, and here
+        // "!" once never arrived on a hosted Mac (run 46806641806).
+        type("Yo-Yo!", into: name, in: app)
 
         addRoutine.tap()
         XCTAssertTrue(app.staticTexts["New routine"].waitForExistence(timeout: 5), "Add routine should open the routine editor")

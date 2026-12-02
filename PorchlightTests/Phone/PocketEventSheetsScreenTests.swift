@@ -60,6 +60,14 @@ struct PocketEventSheetsScreenTests {
         return hosted
     }
 
+    /// Whether the sheet's date picker shows a day. The picker is the system's, and so are its
+    /// words: "Nov 18, 2026" on a development Mac's simulators and, on GitHub's on December 2,
+    /// 2026, "11/18/26" (runs 46806600783 and 46806641806, where asking for the first alone
+    /// failed with the right day on screen). Which day it is, is what is checked.
+    private static func shows(_ screen: HostedScreen, _ long: String, or short: String) -> Bool {
+        screen.elements.contains { $0.label == long || $0.label == short }
+    }
+
     /// The phone's clock, moved on while the app stays open.
     private final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1_795_017_600) }
 
@@ -82,12 +90,12 @@ struct PocketEventSheetsScreenTests {
             )
         }
         let wednesday = try await open()
-        #expect(wednesday.elements.contains { $0.label == "Nov 18, 2026" }, "today, Wednesday:\n\(wednesday.listing)")
+        #expect(Self.shows(wednesday, "Nov 18, 2026", or: "11/18/26"), "today, Wednesday:\n\(wednesday.listing)")
         // The next morning, the same app: a sheet opened now starts on Thursday.
         clock.now = Self.now.addingTimeInterval(23.5 * 3600)
         let thursday = try await open()
-        #expect(thursday.elements.contains { $0.label == "Nov 19, 2026" }, "the new day:\n\(thursday.listing)")
-        #expect(!thursday.elements.contains { $0.label == "Nov 18, 2026" })
+        #expect(Self.shows(thursday, "Nov 19, 2026", or: "11/19/26"), "the new day:\n\(thursday.listing)")
+        #expect(!Self.shows(thursday, "Nov 18, 2026", or: "11/18/26"))
     }
 
     @Test(
