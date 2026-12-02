@@ -127,7 +127,6 @@ DEFINE SCHEMA
         id                                                   ENCRYPTED STRING,
         name                                                 ENCRYPTED STRING,
         sortOrder                                            ENCRYPTED INT64,
-        stoppedAt                                            ENCRYPTED TIMESTAMP,
         sqlitedata_icloud_userModificationTime               ENCRYPTED INT64,
         sqlitedata_icloud_userModificationTime_careRoutineId ENCRYPTED INT64,
         sqlitedata_icloud_userModificationTime_createdAt     ENCRYPTED INT64,
@@ -136,6 +135,7 @@ DEFINE SCHEMA
         sqlitedata_icloud_userModificationTime_name          ENCRYPTED INT64,
         sqlitedata_icloud_userModificationTime_sortOrder     ENCRYPTED INT64,
         sqlitedata_icloud_userModificationTime_stoppedAt     ENCRYPTED INT64,
+        stoppedAt                                            ENCRYPTED TIMESTAMP,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
